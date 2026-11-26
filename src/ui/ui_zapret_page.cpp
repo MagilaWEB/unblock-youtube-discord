@@ -334,8 +334,11 @@ void UiZapretPage::_applyTechnology(Technology technology)
 	_ui->userConfig()->writeSectionParameter("REMEMBER_CONFIGURATION", "engine", engine_name);
 	_select_engine->setSelectedOptionValue(engine_name);
 
-	_selectStrategyVersionUpdate();
+	// Fake profile first: it must be selected before any changeStrategy() call
+	// (see _initFakeKey — %FAKE_*% expands at upload), and the version/config
+	// update below uploads a strategy.
 	_selectFakeBin();
+	_selectStrategyVersionUpdate();
 	// NOTE: no updateState() here on purpose. During initialize() this runs
 	// before the widgets exist, and the change-detection cache would swallow
 	// the live state — the status would then stay frozen at its initial text
@@ -986,14 +989,12 @@ void UiZapretPage::_packMasonry()
 
 	// Handles are copied for the background task; the cards themselves are not
 	// created or destroyed, only re-parented, so the handles stay valid.
-	ui::dom::Element cards[7] = { _masonry_cards[0], _masonry_cards[1], _masonry_cards[2], _masonry_cards[3],
-								  _masonry_cards[4], _masonry_cards[5], _masonry_cards[6] };
-	ui::dom::Element col_a	  = _mcol_a;
-	ui::dom::Element col_b	  = _mcol_b;
-	ui::dom::Element masonry  = ui::dom::querySelector("#expert-masonry");
+	ui::dom::Element col_a	 = _mcol_a;
+	ui::dom::Element col_b	 = _mcol_b;
+	ui::dom::Element masonry = ui::dom::querySelector("#expert-masonry");
 
 	Core::get().addTask(
-		[this, cards, col_a, col_b, masonry]() mutable
+		[this, cards = _masonry_cards, col_a, col_b, masonry]() mutable
 		{
 			// Measure every card once (blocking getter: background only). A
 			// hidden card reports a zero box.
@@ -1096,7 +1097,6 @@ void UiZapretPage::_updateConsole()
 
 	// Keep the console bounded; the oldest line nodes are dropped first.
 	constexpr size_t c_max_lines{ 200 };
-	constexpr size_t c_trim_batch{ 40 };
 
 	for (auto& line : lines)
 	{
@@ -1120,25 +1120,32 @@ void UiZapretPage::_updateConsole()
 	// fold and the reader has to scroll to find it.
 	_log_body.scrollToBottom();
 
-	if (_log_nodes.size() > c_max_lines)
+	while (_log_nodes.size() > c_max_lines)
 	{
-		const size_t remove = std::min(c_trim_batch, _log_nodes.size() - c_max_lines + c_trim_batch);
-		for (size_t i = 0; i < remove && !_log_nodes.empty(); ++i)
-		{
-			_log_nodes.front().remove();
-			_log_nodes.pop_front();
-		}
-
-		// Never let a burst leave stale nodes behind the trim batch.
-		while (_log_nodes.size() > c_max_lines)
-		{
-			_log_nodes.front().remove();
-			_log_nodes.pop_front();
-		}
+		_log_nodes.front().remove();
+		_log_nodes.pop_front();
 	}
 }
 
 void UiZapretPage::_updateMetrics(bool running)
+{
+	// Shared inputs: read once, feed every sub-writer.
+	const size_t valid	   = _ui->unblock()->helperValidHosts().size();
+	const size_t known	   = _ui->unblock()->helperSeenHosts().size();
+	const size_t errors	   = _ui->unblock()->helperErrorHosts().size();
+	const size_t exhausted = _ui->unblock()->helperExhaustedHosts().size();
+	const bool	 vpn	   = _ui->unblock()->vpnPaused();
+
+	_updateHeroFacts();
+	_updateHostCoverage(valid, known);
+	_updateEngineFacts(running);
+	_updateOrb(running, valid, errors, exhausted, vpn);
+	_updateBestFact();
+	_updateServiceInfo();
+	_updateSimpleRows(running, vpn, valid, known, errors, exhausted);
+}
+
+void UiZapretPage::_updateHeroFacts()
 {
 	// Hero facts mirror the live selectors.
 	const std::string active_config	 = jsToCpp<std::string>(_select_config->getSelectedOptionValue());
@@ -1149,11 +1156,11 @@ void UiZapretPage::_updateMetrics(bool running)
 
 	// Autopick "config change" step: the config in use plus its strategy set.
 	setTextIfChanged(_ap_config, _last_ap_config, utils::format(Localization::Str{ "str_pick_config_current" }(), active_config, active_version));
+}
 
+void UiZapretPage::_updateHostCoverage(size_t valid, size_t known)
+{
 	// Host coverage: live / known.
-	const size_t valid = _ui->unblock()->helperValidHosts().size();
-	const size_t known = _ui->unblock()->helperSeenHosts().size();
-
 	const std::string hosts = utils::format("{}|{}", valid, known);
 	if (hosts != _last_hosts)
 	{
@@ -1169,21 +1176,23 @@ void UiZapretPage::_updateMetrics(bool running)
 			_metric_hosts_total.text(known > 0 ? utils::format(Localization::Str{ "str_zapret_metric_hosts_alive" }(), known) : std::string{});
 		}
 	}
+}
 
+void UiZapretPage::_updateEngineFacts(bool running)
+{
 	setTextIfChanged(_metric_engine, _last_engine, running ? _technologyName(_technology) : std::string{ "—" });
 
 	if (auto uptime = _ui->unblock()->zapretUptime())
 		setTextIfChanged(_metric_uptime, _last_uptime, formatUptime(*uptime));
 	else
 		setTextIfChanged(_metric_uptime, _last_uptime, "—");
+}
 
+void UiZapretPage::_updateOrb(bool running, size_t valid, size_t errors, size_t exhausted, bool vpn)
+{
 	// Effectiveness orb: share of judged hosts that work.
-	const size_t errors	   = _ui->unblock()->helperErrorHosts().size();
-	const size_t exhausted = _ui->unblock()->helperExhaustedHosts().size();
-	const size_t judged	   = valid + errors + exhausted;
-	const int	 percent   = judged != 0 ? static_cast<int>((valid * 100 + judged / 2) / judged) : 0;
-
-	const bool vpn = _ui->unblock()->vpnPaused();
+	const size_t judged	 = valid + errors + exhausted;
+	const int	 percent = judged != 0 ? static_cast<int>((valid * 100 + judged / 2) / judged) : 0;
 
 	// Effectiveness orb thresholds (percent of judged hosts that work).
 	constexpr int c_orb_ok_percent{ 80 };
@@ -1223,7 +1232,10 @@ void UiZapretPage::_updateMetrics(bool running)
 	}
 
 	_orb->set(percent, state_text, state_class);
+}
 
+void UiZapretPage::_updateBestFact()
+{
 	// "Best in use" fact: the top rung of the Lua strategy ladder.
 	constexpr double c_bytes_per_kib{ 1024.0 };
 	std::string		 best = Localization::Str{ "str_zapret_nodata" }();
@@ -1241,7 +1253,10 @@ void UiZapretPage::_updateMetrics(bool running)
 								  : utils::format("{} · w={:.2f}", name, rating.weight);
 	}
 	setTextIfChanged(_fact_best, _last_fact_best, best);
+}
 
+void UiZapretPage::_updateServiceInfo()
+{
 	// "Служба и драйвер" card: real service/binary/driver/report values.
 	const std::string service_name{ toStringView(_technology) };
 	setTextIfChanged(_svc_info_service, _last_svc_info, service_name + " · " + Localization::Str{ "str_service_info_wrapper" }());
@@ -1267,7 +1282,10 @@ void UiZapretPage::_updateMetrics(bool running)
 			report += " · " + r.verdict.substr(0, nl);
 	}
 	setTextIfChanged(_svc_info_report, _last_report_info, report);
+}
 
+void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_t known, size_t errors, size_t exhausted)
+{
 	// Simple-mode hero status rows (s-only).
 	const auto stats = _ui->unblock()->helperStats();
 
@@ -1504,7 +1522,7 @@ void UiZapretPage::_autoStart()
 	_startWithTechnologyCheck([this, expected] { _runAutoPick(expected); });
 }
 
-void UiZapretPage::_runAutoPick(size_t expected)
+void UiZapretPage::_armAutoPickCard(size_t expected)
 {
 	// UI thread: arm the card, then run the loop off-thread. The two stages are
 	// the runner's real mechanics: it switches the config (iteration) and then
@@ -1534,6 +1552,11 @@ void UiZapretPage::_runAutoPick(size_t expected)
 
 	_run_auto_config_zapret->setEnabled(false);
 	_cancel_auto_config->show();
+}
+
+void UiZapretPage::_runAutoPick(size_t expected)
+{
+	_armAutoPickCard(expected);
 
 	Core::get().addTask(
 		[this]
@@ -1547,107 +1570,120 @@ void UiZapretPage::_runAutoPick(size_t expected)
 
 			callbacks.cancelled = [this] { return _automatically_strategy_cancel.load(); };
 
-			callbacks.progress = [this](std::string_view text)
-			{
-				// Verdicts are arriving on live traffic: the probe stage is up.
-				setStep(_ap_step1, "done");
-				setStep(_ap_step2, "run");
-				if (_ap_verdict.valid())
-					_ap_verdict.text(std::string{ text });
-			};
+			callbacks.progress = [this](std::string_view text) { _pickOnProgress(text); };
 
 			callbacks.iteration = [this, started_technology](std::string_view version, bool changed)
-			{
-				// A mid-run engine switch is blocked; if it still happened, do
-				// not write the version into the other engine's section.
-				if (changed && _technology == started_technology)
-				{
-					_select_version_strategy->setSelectedOptionValue(std::string{ version });
-					_ui->userConfig()->writeSectionParameter(_rememberSection(), "version_strategy", std::string{ version });
-				}
+			{ _pickOnIteration(version, changed, started_technology); };
 
-				// The engine may have switched to another fake profile
-				// (Zapret1): persist it and reflect it in the selector.
-				_syncFakeProfile();
-
-				// A fresh config: back to stage 0. The config/set line is owned
-				// by _updateMetrics, so nothing is written here.
-				setStep(_ap_step1, "run");
-				setStep(_ap_step2, "wait");
-				if (_ap_fill.valid())
-					_ap_fill.style("width", "0%");
-			};
-
-			callbacks.finished = [this](const AutoStrategyResult& result)
-			{
-				if (result.won)
-				{
-					_ui->userConfig()->writeSectionParameter(_rememberSection(), "config", result.strategy);
-
-					setStep(_ap_step1, "done");
-					setStep(_ap_step2, "done");
-					if (_ap_verdict.valid())
-					{
-						_ap_verdict.removeClass("bad").addClass("ok");
-						_ap_verdict.text(Localization::Str{ "str_pick_verdict_won", result.strategy, result.version }());
-					}
-					if (_pick_status.valid())
-					{
-						_pick_status.removeClass("warn").addClass("ok");
-						_pick_status.text(Localization::Str{ "str_pick_status_done" }());
-					}
-
-					const auto description =
-						_technology == Technology::Zapret1
-							? Localization::Str{ "str_window_continue_select_strategy_description_zapret1",
-												 result.strategy,
-												 result.version,
-												 result.fake_key }()
-							: Localization::Str{ "str_window_continue_select_strategy_description", result.strategy, result.version }();
-
-					_window_continue_select_strategy->setDescription(description);
-					_window_continue_select_strategy->show();
-				}
-				else if (!result.cancelled)
-				{
-					setStep(_ap_step2, "error");
-					if (_ap_verdict.valid())
-					{
-						_ap_verdict.removeClass("ok").addClass("bad");
-						_ap_verdict.text(Localization::Str{ "str_pick_verdict_fail" }());
-					}
-					if (_pick_status.valid())
-						_pick_status.text(Localization::Str{ "str_pick_status_fail" }());
-
-					_window_configuration_selection_error->show();
-					_window_configuration_selection_error->addEventOk(
-						[this](JSArgs)
-						{
-							_window_configuration_selection_error->hide();
-							Core::get().addTask([this] { _ui->unblock()->removeService(); });
-							return true;
-						}
-					);
-				}
-				else
-				{
-					if (_ap_verdict.valid())
-						_ap_verdict.text(Localization::Str{ "str_pick_verdict_cancelled" }());
-					if (_pick_status.valid())
-						_pick_status.text(Localization::Str{ "str_pick_status_cancelled" }());
-				}
-
-				_buttonUpdate();
-
-				_automatically_strategy_cancel.store(false);
-				_pick_active.store(false);
-				_run_auto_config_zapret->setEnabled(true);
-				_cancel_auto_config->hide();
-			};
+			callbacks.finished = [this](const AutoStrategyResult& result) { _pickOnFinished(result); };
 
 			runner.run(_technology, start_version, callbacks);
 		}
 	);
+}
+
+void UiZapretPage::_pickOnProgress(std::string_view text)
+{
+	// Verdicts are arriving on live traffic: the probe stage is up.
+	setStep(_ap_step1, "done");
+	setStep(_ap_step2, "run");
+	if (_ap_verdict.valid())
+		_ap_verdict.text(std::string{ text });
+}
+
+void UiZapretPage::_pickOnIteration(std::string_view version, bool changed, Technology started_technology)
+{
+	// A mid-run engine switch is blocked; if it still happened, do not write
+	// the version into the other engine's section.
+	if (changed && _technology == started_technology)
+	{
+		_select_version_strategy->setSelectedOptionValue(std::string{ version });
+		_ui->userConfig()->writeSectionParameter(_rememberSection(), "version_strategy", std::string{ version });
+	}
+
+	// The engine may have switched to another fake profile (Zapret1): persist
+	// it and reflect it in the selector.
+	_syncFakeProfile();
+
+	// A fresh config: back to stage 0. The config/set line is owned by
+	// _updateMetrics, so nothing is written here.
+	setStep(_ap_step1, "run");
+	setStep(_ap_step2, "wait");
+	if (_ap_fill.valid())
+		_ap_fill.style("width", "0%");
+}
+
+void UiZapretPage::_pickOnWon(const AutoStrategyResult& result)
+{
+	_ui->userConfig()->writeSectionParameter(_rememberSection(), "config", result.strategy);
+
+	setStep(_ap_step1, "done");
+	setStep(_ap_step2, "done");
+	if (_ap_verdict.valid())
+	{
+		_ap_verdict.removeClass("bad").addClass("ok");
+		_ap_verdict.text(Localization::Str{ "str_pick_verdict_won", result.strategy, result.version }());
+	}
+	if (_pick_status.valid())
+	{
+		_pick_status.removeClass("warn").addClass("ok");
+		_pick_status.text(Localization::Str{ "str_pick_status_done" }());
+	}
+
+	const auto description =
+		_technology == Technology::Zapret1
+			? Localization::Str{ "str_window_continue_select_strategy_description_zapret1", result.strategy, result.version, result.fake_key }()
+			: Localization::Str{ "str_window_continue_select_strategy_description", result.strategy, result.version }();
+
+	_window_continue_select_strategy->setDescription(description);
+	_window_continue_select_strategy->show();
+}
+
+void UiZapretPage::_pickOnFailed()
+{
+	setStep(_ap_step2, "error");
+	if (_ap_verdict.valid())
+	{
+		_ap_verdict.removeClass("ok").addClass("bad");
+		_ap_verdict.text(Localization::Str{ "str_pick_verdict_fail" }());
+	}
+	if (_pick_status.valid())
+		_pick_status.text(Localization::Str{ "str_pick_status_fail" }());
+
+	_window_configuration_selection_error->show();
+	_window_configuration_selection_error->addEventOk(
+		[this](JSArgs)
+		{
+			_window_configuration_selection_error->hide();
+			Core::get().addTask([this] { _ui->unblock()->removeService(); });
+			return true;
+		}
+	);
+}
+
+void UiZapretPage::_pickOnCancelled()
+{
+	if (_ap_verdict.valid())
+		_ap_verdict.text(Localization::Str{ "str_pick_verdict_cancelled" }());
+	if (_pick_status.valid())
+		_pick_status.text(Localization::Str{ "str_pick_status_cancelled" }());
+}
+
+void UiZapretPage::_pickOnFinished(const AutoStrategyResult& result)
+{
+	if (result.won)
+		_pickOnWon(result);
+	else if (!result.cancelled)
+		_pickOnFailed();
+	else
+		_pickOnCancelled();
+
+	_buttonUpdate();
+
+	_automatically_strategy_cancel.store(false);
+	_pick_active.store(false);
+	_run_auto_config_zapret->setEnabled(true);
+	_cancel_auto_config->hide();
 }
 
 void UiZapretPage::_syncPickCounters()

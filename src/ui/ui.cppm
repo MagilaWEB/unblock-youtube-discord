@@ -33,6 +33,7 @@ import ui.widget_toggle;
 import ui.widget_text;
 import ui.widget_verdict_board;
 import unblock;
+import unblock.auto_strategy_runner;
 import unblock.dns_proxy;
 import unblock.tg_proxy;
 import unblock.zapret_engine;
@@ -712,6 +713,13 @@ private:
 	void _initMainControls();
 	void _initAutopick();
 	void _runAutoPick(size_t expected);
+	void _armAutoPickCard(size_t expected);
+	void _pickOnProgress(std::string_view text);
+	void _pickOnIteration(std::string_view version, bool changed, Technology started_technology);
+	void _pickOnFinished(const AutoStrategyResult& result);
+	void _pickOnWon(const AutoStrategyResult& result);
+	void _pickOnFailed();
+	void _pickOnCancelled();
 	void _syncPickCounters();
 
 	/** Expected host count: the bare hosts of the current domain_test set (what
@@ -725,6 +733,13 @@ private:
 	/** Fills the hero facts, metric row and service counter with live data
 	 *  (uptime, host coverage, engine name). Touches the DOM only on change. */
 	void _updateMetrics(bool running);
+	void _updateHeroFacts();
+	void _updateHostCoverage(size_t valid, size_t known);
+	void _updateEngineFacts(bool running);
+	void _updateOrb(bool running, size_t valid, size_t errors, size_t exhausted, bool vpn);
+	void _updateBestFact();
+	void _updateServiceInfo();
+	void _updateSimpleRows(bool running, bool vpn, size_t valid, size_t known, size_t errors, size_t exhausted);
 
 	/** Live console: appends the buffered engine/helper LOG lines. */
 	void _initConsole();
