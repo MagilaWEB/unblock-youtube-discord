@@ -16,7 +16,9 @@ EditableList::EditableList(std::string_view name) : BaseElement(name)
 {
 }
 
-void EditableList::create(std::string_view selector, Localization::Str title, std::string description, std::string placeholder, bool first)
+void EditableList::create(
+	std::string_view selector, Localization::Str title, std::string description, std::string placeholder, std::string note, bool first
+)
 {
 	auto parent = ui::dom::querySelector(selector);
 	if (!parent.valid())
@@ -25,16 +27,31 @@ void EditableList::create(std::string_view selector, Localization::Str title, st
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 
 	_root = ui::dom::create("div");
-	_root.addClass("editable_list").show();
+	_root.addClass("list-block").show();
 
 	if (first)
 		parent.prepend(_root);
 	else
 		parent.append(_root);
 
-	auto p_title = ui::dom::create("p");
-	p_title.addClass("title").text(title());
-	_root.append(p_title);
+	auto head = ui::dom::create("div");
+	head.addClass("list-head");
+	_root.append(head);
+
+	auto list_name = ui::dom::create("span");
+	list_name.addClass("list-name").text(title());
+	head.append(list_name);
+
+	if (!note.empty())
+	{
+		auto list_note = ui::dom::create("span");
+		list_note.addClass("list-note").text(note);
+		head.append(list_note);
+	}
+
+	_count = ui::dom::create("span");
+	_count.addClass("chip").addClass("mute").text("0");
+	head.append(_count);
 
 	if (!description.empty())
 	{
@@ -45,11 +62,11 @@ void EditableList::create(std::string_view selector, Localization::Str title, st
 	}
 
 	_list = ui::dom::create("div");
-	_list.addClass("editable_list_items");
+	_list.addClass("list-items");
 	_root.append(_list);
 
 	_input = ui::dom::create("input");
-	_input.addClass("editable_list_input").setAttr("type", "text");
+	_input.addClass("field").addClass("list-input").setAttr("type", "text");
 
 	if (!placeholder.empty())
 		_input.setAttr("placeholder", placeholder);
@@ -143,17 +160,20 @@ void EditableList::_renderItems()
 	_list.html("");
 	_remove_btns.clear();
 
+	if (_count.valid())
+		_count.text(std::to_string(_items.size()));
+
 	for (const auto& item : _items)
 	{
 		auto row = ui::dom::create("div");
-		row.addClass("editable_list_item");
+		row.addClass("chip");
 
 		auto label = ui::dom::create("span");
 		label.text(item);
 		row.append(label);
 
 		auto remove_btn = ui::dom::create("button");
-		remove_btn.addClass("editable_list_remove").text("✕");
+		remove_btn.addClass("x").text("✕");
 		row.append(remove_btn);
 		// The button reports its own handle — the shim neither computes indices
 		// nor knows about rows (see _remove_btns in the header).

@@ -14,6 +14,9 @@
     <link rel="stylesheet" href="css/tasks.css" />
     <link rel="stylesheet" href="css/status.css" />
     <link rel="stylesheet" href="css/text.css" />
+    <link rel="stylesheet" href="css/progress.css" />
+    <link rel="stylesheet" href="css/theme.css" />
+    <link rel="stylesheet" href="css/concept.css" />
 
     <script type="text/javascript" src="scripts/dom_shim.js" defer></script>
     <script type="text/javascript" src="scripts/lang_text.js" defer></script>
@@ -23,130 +26,417 @@
   <body>
     <div id="background"></div>
 
-    <nav class="nav">
-      <ul>
-        <li><a class="text" href="#zapret" id="active">str_h2_zapret</a></li>
-        <li><a class="text" href="#dns">str_h2_dns</a></li>
-        <li><a class="text" href="#tg_ws_proxy">str_h2_tg_ws_proxy</a></li>
-        <li><a class="text" href="#unblock">str_h2_unblock</a></li>
-        <li><a class="text" href="#tutorial">str_h2_tutorial</a></li>
-        <li><a class="text" href="#about">str_h2_about</a></li>
-      </ul>
-    </nav>
+    <div class="app">
+      <aside class="rail">
+        <div class="rail-panel">
+          <div class="logo" title="Unblock">U</div>
+          <nav class="nav">
+            <ul>
+              <li>
+                <a class="nav-item" href="#zapret" id="active">
+                  <span class="nav_icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4.5 13.5H11L9.5 22 19 9.5h-6.5L13 2Z"/></svg></span>
+                  <span class="text">str_h2_zapret</span>
+                </a>
+              </li>
+              <li>
+                <a class="nav-item" href="#dns">
+                  <span class="nav_icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span>
+                  <span class="text">str_h2_dns</span>
+                </a>
+              </li>
+              <li>
+                <a class="nav-item" href="#tg_ws_proxy">
+                  <span class="nav_icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m21 4-3 16-6-5-3 3v-5L21 4Z"/></svg></span>
+                  <span class="text">str_h2_tg_ws_proxy</span>
+                </a>
+              </li>
+              <li>
+                <a class="nav-item" href="#unblock">
+                  <span class="nav_icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16M4 12h10M4 19h13"/><circle cx="18.5" cy="12" r="2.2"/></svg></span>
+                  <span class="text">str_h2_unblock</span>
+                </a>
+              </li>
+              <li>
+                <a class="nav-item" href="#tutorial">
+                  <span class="nav_icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M8 8h8M8 12h6"/></svg></span>
+                  <span class="text">str_h2_tutorial</span>
+                </a>
+              </li>
+              <li>
+                <a class="nav-item" href="#about">
+                  <span class="nav_icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span>
+                  <span class="text">str_h2_about</span>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </aside>
 
-    <main role="main">
-      <div class="buttons_stop"></div>
-
-      <article id="zapret" class="active">
-        <header>
-          <h1 class="text header_title">str_h2_zapret</h1>
+      <div class="shell">
+        <header class="topbar">
+          <div class="brand">Unblock <span class="ver" id="brand_version_value"></span></div>
+          <div class="pill-set" id="status_pills"></div>
+          <div class="seg" id="mode_toggle">
+            <button id="mode_simple" class="text">str_mode_simple</button>
+            <button id="mode_expert" class="text active">str_mode_expert</button>
+          </div>
         </header>
-        <section>
-          <div class="block common"><br></div>
 
-          <div class="block service">
-            <h2 class="text">str_zapret_service_title</h2>
-          </div>
-        </section>
-      </article>
+        <main class="canvas" role="main">
+          <article id="zapret" class="active">
+            <div class="view-head">
+              <div>
+                <h1 class="text header_title">str_h2_zapret</h1>
+                <p class="text">str_zapret_view_lead</p>
+              </div>
+            </div>
 
-      <article id="unblock">
-        <header>
-          <h1 class="text header_title">str_h2_unblock</h1>
-        </header>
-        <section>
-          <div class="block common"><br></div>
-        </section>
-      </article>
+            <div class="grid work">
+              <div class="card" id="zapret_hero_card">
+                <div class="hero">
+                  <div id="zapret_orb_anchor"></div>
+                  <div class="hero-side x-hide">
+                    <p class="lead text">str_zapret_hero_lead</p>
+                    <div class="hero-facts">
+                      <div class="fact"><span class="fk text">str_zapret_fact_config</span><span class="fv" id="zapret_fact_config">—</span></div>
+                      <div class="fact"><span class="fk text">str_zapret_fact_version</span><span class="fv" id="zapret_fact_version">—</span></div>
+                      <div class="fact"><span class="fk text">str_zapret_fact_best</span><span class="fv" id="zapret_fact_best">—</span></div>
+                    </div>
+                    <p class="hintline text">str_zapret_hero_hint</p>
+                    <div class="spark-legend" id="zapret_spark_legend"></div>
+                  </div>
+                  <div class="hero-side s-only">
+                    <div class="s-statuses">
+                      <div class="s-row ok" id="s-engine"><span class="dot"></span><div><div class="s-t" id="s-engine-t">—</div><div class="s-d" id="s-engine-d"></div></div></div>
+                      <div class="s-row warn" id="s-helper"><span class="dot"></span><div><div class="s-t" id="s-helper-t">—</div><div class="s-d" id="s-helper-d"></div></div></div>
+                      <div class="s-row warn" id="s-dns"><span class="dot"></span><div><div class="s-t" id="s-dns-t">—</div><div class="s-d" id="s-dns-d"></div></div></div>
+                    </div>
+                    <div id="zapret_reveal"></div>
+                  </div>
+                </div>
+                <div class="metric-row" id="zapret_metric_row">
+                  <div class="metric">
+                    <div class="k text">str_zapret_metric_uptime</div>
+                    <div class="v" id="zapret_metric_uptime">—</div>
+                  </div>
+                  <div class="metric">
+                    <div class="k text">str_zapret_metric_hosts</div>
+                    <div class="v"><span id="zapret_metric_hosts_valid">0</span><small id="zapret_metric_hosts_total"></small></div>
+                  </div>
+                  <div class="metric">
+                    <div class="k text">str_zapret_metric_engine</div>
+                    <div class="v small" id="zapret_metric_engine">—</div>
+                    <div class="sub text">str_zapret_engine_wrapper</div>
+                  </div>
+                </div>
+                <div id="zapret_spark"></div>
+                <div id="zapret_engine_progress"></div>
+              </div>
 
-       <article id="dns">
-        <header>
-          <h1 class="text header_title">str_h2_dns</h1>
-        </header>
-        <section>
-          <div class="block common"><br></div>
-        </section>
-      </article>
+              <div class="card cfg-card" id="zapret_cfg_card">
+                <div class="card-head">
+                  <h2 class="text">str_card_engine_title</h2>
+                </div>
+                <div class="cfg-grid" id="zapret_engine_body"></div>
+                <div class="cfg-actions" id="zapret_engine_actions"></div>
+                <p class="hint-inline text">str_zapret_cfg_hint</p>
+              </div>
+            </div>
 
-      <article id="tg_ws_proxy">
-        <header>
-          <h1 class="text header_title">str_h2_tg_ws_proxy</h1>
-        </header>
-        <section>
-          <div class="block common"><br></div>
-        </section>
-      </article>
+            <div class="masonry" id="expert-masonry">
+              <div class="mcol" id="mcol-a">
+                <div class="card" id="autopick-card">
+                  <div class="card-head">
+                    <h2 class="text">str_card_autopick_title</h2>
+                    <div class="spacer"></div>
+                    <span class="chip mute text" id="zapret_pick_status">str_pick_status_wait</span>
+                  </div>
+                  <div class="autopick">
+                    <div class="ap-pre">
+                      <span class="k text">str_pick_expected_label</span>
+                      <span class="v" id="ap-expected">0</span>
+                      <span class="list-note text">str_pick_expected_note</span>
+                    </div>
+                    <div class="steps">
+                      <div class="step wait" id="ap-step-1">
+                        <div class="t text">str_pick_stage_change</div>
+                        <div class="d text" id="ap-config">str_pick_config_none</div>
+                      </div>
+                      <div class="step wait" id="ap-step-2">
+                        <div class="t text">str_pick_stage_probe</div>
+                        <div class="d" id="ap-counters">—</div>
+                        <div class="ap-bar"><i id="ap-fill"></i></div>
+                      </div>
+                    </div>
+                    <div class="ap-verdict" id="ap-verdict">—</div>
+                  </div>
+                </div>
 
-      <article id="tutorial">
-        <header>
-          <h1 class="text header_title">str_h2_tutorial</h1>
-        </header>
-        <section>
-          <div class="block tutorial" id="tutorial_tour_start">
-            <h2 class="text">str_tutorial_tour_start_title</h2>
-            <p class="text">str_tutorial_tour_start_description</p>
-          </div>
+                <div class="card" id="zapret_services">
+                  <div class="card-head">
+                    <h2 class="text">str_zapret_service_title</h2>
+                    <div class="spacer"></div>
+                    <span class="chip mute" id="zapret_svc_count">—</span>
+                  </div>
+                  <div class="services" id="services"></div>
+                </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_intro_title</h2>
-            <p class="text">str_tutorial_intro_description</p>
-          </div>
+                <div class="card x-hide" id="zapret_helper">
+                  <div class="card-head">
+                    <h2 class="text">str_card_helper_title</h2>
+                    <div class="spacer"></div>
+                    <span class="chip mute text">str_zapret_helper_chip</span>
+                  </div>
+                  <div class="kv-grid">
+                    <div class="kv"><span class="k text">str_helper_kv_queued</span><span class="v" id="zapret_kv_queued">0</span></div>
+                    <div class="kv"><span class="k text">str_helper_kv_valid</span><span class="v" id="zapret_kv_valid">0</span></div>
+                    <div class="kv"><span class="k text">str_helper_kv_error</span><span class="v" id="zapret_kv_error">0</span></div>
+                    <div class="kv"><span class="k text">str_helper_kv_exhausted</span><span class="v" id="zapret_kv_exhausted">0</span></div>
+                    <div class="kv"><span class="k text">str_helper_kv_unjudged</span><span class="v" id="zapret_kv_unjudged">0</span></div>
+                  </div>
+                  <div class="cfg-grid" id="zapret_helper_body" style="margin-top: 14px;"></div>
+                  <div class="cfg-actions" id="zapret_helper_actions"></div>
+                </div>
+              </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_quick_start_title</h2>
-            <p class="text">str_tutorial_quick_start_steps</p>
-          </div>
+              <div class="mcol" id="mcol-b">
+                <div class="card x-hide" id="zapret_lists">
+                  <div class="card-head">
+                    <h2 class="text">str_card_lists_title</h2>
+                    <div class="spacer"></div>
+                    <span class="chip mute text">str_zapret_lists_chip</span>
+                  </div>
+                  <div class="lists-grid" id="zapret_lists_body"></div>
+                </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_tab_zapret_title</h2>
-            <p class="text">str_tutorial_tab_zapret_description</p>
-          </div>
+                <div class="card x-hide" id="zapret_service_info">
+                  <div class="card-head">
+                    <h2 class="text">str_card_service_info_title</h2>
+                    <div class="spacer"></div>
+                    <span class="chip mute text">str_card_service_info_chip</span>
+                  </div>
+                  <div class="kv"><span class="k text">str_service_info_service</span><span class="v" id="svc_info_service">—</span></div>
+                  <div class="kv"><span class="k text">str_service_info_binary</span><span class="v" id="svc_info_binary">—</span></div>
+                  <div class="kv"><span class="k text">str_service_info_driver</span><span class="v" id="svc_info_driver">—</span></div>
+                  <div class="kv"><span class="k text">str_service_info_report</span><span class="v" id="svc_info_report">—</span></div>
+                </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_tab_unblock_title</h2>
-            <p class="text">str_tutorial_tab_unblock_description</p>
-          </div>
+              </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_tab_dns_title</h2>
-            <p class="text">str_tutorial_tab_dns_description</p>
-          </div>
+              <div class="card x-hide" id="zapret_ladder">
+                <div class="card-head">
+                  <h2 class="text">str_card_ladder_title</h2>
+                  <div class="spacer"></div>
+                  <span class="chip mute text">str_zapret_ladder_chip</span>
+                </div>
+                <div id="zapret_ladder_body"></div>
+              </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_tab_tg_title</h2>
-            <p class="text">str_tutorial_tab_tg_description</p>
-          </div>
+              <div class="card x-hide" id="zapret_log">
+                <div class="card-head">
+                  <h2 class="text">str_card_log_title</h2>
+                  <span class="chip mute text">str_card_log_note</span>
+                  <div class="spacer"></div>
+                  <div id="zapret_log_buttons"></div>
+                </div>
+                <div class="console" id="console"></div>
+              </div>
+            </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_tab_about_title</h2>
-            <p class="text">str_tutorial_tab_about_description</p>
-          </div>
+            <div class="card x-hide" id="verdicts_card">
+              <div class="card-head">
+                <h2 class="text">str_h2_verdicts</h2>
+                <div class="spacer"></div>
+                <input class="field verdict-filter" id="host-filter" />
+              </div>
+              <p class="hintline text">str_verdicts_lead</p>
+              <div id="verdict_board_body"></div>
+            </div>
+          </article>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_troubleshoot_title</h2>
-            <p class="text">str_tutorial_troubleshoot_description</p>
-          </div>
+          <article id="unblock">
+            <div class="view-head">
+              <div>
+                <h1 class="text header_title">str_h2_unblock</h1>
+              </div>
+            </div>
 
-          <div class="block tutorial">
-            <h2 class="text">str_tutorial_maintenance_title</h2>
-            <p class="text">str_tutorial_maintenance_description</p>
-            <div id="tutorial_issue_container"></div>
-          </div>
-        </section>
-      </article>
+            <div class="card" id="unblock_maintenance">
+              <div class="card-head">
+                <h2 class="text">str_card_maintenance_title</h2>
+                <div class="spacer"></div>
+                <span class="chip mute text">str_card_maintenance_chip</span>
+              </div>
+              <div id="unblock_maintenance_body"></div>
+              <div class="cfg-actions" id="unblock_actions">
+                <div id="verdict_report_body"></div>
+              </div>
+            </div>
+          </article>
 
-      <article id="about">
-        <header>
-          <h1 class="text header_title">str_h2_about</h1>
-        </header>
-        <section>
-          <div class="block common">
-            <p class="text">str_about_description</p>
-            <p class="about_version">Unblock <span id="about_version_value"></span></p>
-          </div>
-        </section>
-      </article>
+          <article id="dns">
+            <div class="view-head">
+              <div>
+                <h1 class="text header_title">str_h2_dns</h1>
+                <p class="text">str_dns_lead</p>
+              </div>
+              <div class="spacer"></div>
+              <span class="pill" id="dns_state_pill"><span class="dot"></span><span id="dns_state_pill_text">—</span></span>
+              <div id="dns_toggle_body"></div>
+            </div>
 
-    </main>
+            <div class="grid two">
+              <div class="card" id="dns_servers">
+                <div class="card-head">
+                  <h2 class="text">str_dns_servers_title</h2>
+                  <div class="spacer"></div>
+                  <span class="chip mute text">str_dns_servers_chip</span>
+                </div>
+                <div id="dns_servers_body"></div>
+                <p class="hintline text" style="margin-top: 12px;">str_dns_servers_hint</p>
+              </div>
+
+              <div class="mcol">
+                <div class="card" id="dns_bootstrap">
+                  <h2 class="text">str_dns_bootstrap_title</h2>
+                  <p class="sub text">str_dns_bootstrap_sub</p>
+                  <div id="dns_bootstrap_body"></div>
+                  <div class="fld show" style="margin-top: 14px;">
+                    <span class="fk text">str_dns_proxy_timeout_title</span>
+                    <span class="list-note text">str_dns_proxy_timeout_description</span>
+                    <div id="dns_timeout_body"></div>
+                  </div>
+                  <div id="dns_bootstrap_reset" style="margin-top: 12px;"></div>
+                </div>
+
+                <div class="card" id="dns_state">
+                  <div class="card-head">
+                    <h2 class="text">str_card_dns_state_title</h2>
+                  </div>
+                  <div id="dns_state_body"></div>
+                  <div class="kv"><span class="k text">str_dns_q</span><span class="v" id="dns_q">0</span></div>
+                  <div class="kv"><span class="k text">str_dns_cache</span><span class="v" id="dns_cache">0</span></div>
+                  <div class="kv"><span class="k text">str_dns_err</span><span class="v" id="dns_err">0</span></div>
+                  <div class="kv"><span class="k text">str_dns_adapters</span><span class="v text">str_dns_adapters_system</span></div>
+                </div>
+
+                <div class="card" id="dns_test">
+                  <div class="card-head">
+                    <h2 class="text">str_card_dns_test_title</h2>
+                  </div>
+                  <div class="add-row" id="dns_test_body"></div>
+                  <p class="hintline text" style="margin-top: 10px;">str_dns_test_hint</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="note" style="margin-top: 16px;">
+              <div class="ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+              </div>
+              <p class="text">str_dns_note</p>
+            </div>
+          </article>
+
+          <article id="tg_ws_proxy">
+            <div class="view-head">
+              <div>
+                <h1 class="text header_title">str_h2_tg_ws_proxy</h1>
+                <p class="text">str_tg_lead</p>
+              </div>
+            </div>
+            <div class="grid two">
+              <div class="card" id="tg_proxy">
+                <div class="card-head">
+                  <h2 class="text">str_card_tg_proxy_title</h2>
+                  <div class="spacer"></div>
+                  <span class="pill" id="tg_state_pill"><span class="dot"></span><span id="tg_state_pill_text">—</span></span>
+                </div>
+                <p class="meta text">str_card_tg_proxy_sub</p>
+                <div class="cfg-actions" id="tg_proxy_actions"></div>
+                <div id="tg_proxy_progress"></div>
+                <label class="fld show">
+                  <span class="fk text">str_tg_link_label</span>
+                  <input class="field" id="tg-link" readonly />
+                </label>
+                <div class="meta text" style="margin-top: 10px;">str_tg_link_note</div>
+              </div>
+
+              <div class="card" id="tg_settings">
+                <div class="card-head">
+                  <h2 class="text">str_card_tg_settings_title</h2>
+                  <div class="spacer"></div>
+                  <span class="chip mute text">str_card_tg_settings_chip</span>
+                </div>
+                <div class="cfg-grid" id="tg_settings_body"></div>
+                <div class="cfg-actions" id="tg_settings_actions"></div>
+                <div class="meta text" style="margin-top: 10px;">str_tg_settings_note</div>
+              </div>
+            </div>
+          </article>
+
+          <article id="tutorial">
+            <div class="view-head">
+              <div>
+                <h1 class="text header_title">str_h2_tutorial</h1>
+                <p class="text">str_tutorial_lead</p>
+              </div>
+              <div class="spacer"></div>
+              <div id="tutorial_tour_start"></div>
+            </div>
+            <div class="card">
+              <div class="steps-timeline">
+                <div class="tl"><div class="num">1</div><div class="txt"><h3 class="text">str_tutorial_step1_title</h3><p class="text">str_tutorial_step1_desc</p></div></div>
+                <div class="tl"><div class="num">2</div><div class="txt"><h3 class="text">str_tutorial_step2_title</h3><p class="text">str_tutorial_step2_desc</p></div></div>
+                <div class="tl"><div class="num">3</div><div class="txt"><h3 class="text">str_tutorial_step3_title</h3><p class="text">str_tutorial_step3_desc</p></div></div>
+                <div class="tl"><div class="num">4</div><div class="txt"><h3 class="text">str_tutorial_step4_title</h3><p class="text">str_tutorial_step4_desc</p></div></div>
+
+                <div class="tl"><div class="num">5</div><div class="txt"><h3 class="text">str_tutorial_intro_title</h3><p class="text">str_tutorial_intro_description</p></div></div>
+                <div class="tl"><div class="num">6</div><div class="txt"><h3 class="text">str_tutorial_tab_zapret_title</h3><p class="text">str_tutorial_tab_zapret_description</p></div></div>
+                <div class="tl"><div class="num">7</div><div class="txt"><h3 class="text">str_tutorial_tab_unblock_title</h3><p class="text">str_tutorial_tab_unblock_description</p></div></div>
+                <div class="tl"><div class="num">8</div><div class="txt"><h3 class="text">str_tutorial_tab_dns_title</h3><p class="text">str_tutorial_tab_dns_description</p></div></div>
+                <div class="tl"><div class="num">9</div><div class="txt"><h3 class="text">str_tutorial_tab_tg_title</h3><p class="text">str_tutorial_tab_tg_description</p></div></div>
+                <div class="tl"><div class="num">10</div><div class="txt"><h3 class="text">str_tutorial_tab_about_title</h3><p class="text">str_tutorial_tab_about_description</p></div></div>
+                <div class="tl"><div class="num">11</div><div class="txt"><h3 class="text">str_tutorial_troubleshoot_title</h3><p class="text">str_tutorial_troubleshoot_description</p></div></div>
+                <div class="tl"><div class="num">12</div><div class="txt"><h3 class="text">str_tutorial_maintenance_title</h3><p class="text">str_tutorial_maintenance_description</p></div></div>
+              </div>
+              <div id="tutorial_issue_container" style="margin-top: 16px;"></div>
+            </div>
+          </article>
+
+          <article id="about">
+            <div class="view-head">
+              <div>
+                <h1 class="text header_title">str_h2_about</h1>
+                <p class="text">str_about_lead</p>
+              </div>
+            </div>
+            <div class="grid two">
+              <div class="card" id="about_main">
+                <div class="card-head">
+                  <h2 class="text">str_card_about_title</h2>
+                </div>
+                <p class="meta text">str_about_description</p>
+                <div class="kv" style="margin-top: 12px;"><span class="k text">str_about_version</span><span class="v" id="about_version_value"></span></div>
+                <div class="kv"><span class="k text">str_about_engines</span><span class="v">zapret1 / zapret2 + WinDivert</span></div>
+                <div class="kv"><span class="k text">str_about_ui</span><span class="v">saucer + WebView2</span></div>
+                <div class="cfg-actions" id="about_actions"></div>
+              </div>
+
+              <div class="card" id="about_new">
+                <div class="card-head">
+                  <h2 class="text">str_card_about_new_title</h2>
+                  <div class="spacer"></div>
+                  <span class="chip mute" id="about_new_status">—</span>
+                  <div id="about_new_buttons"></div>
+                </div>
+                <div id="about_new_body"></div>
+              </div>
+            </div>
+          </article>
+        </main>
+      </div>
+    </div>
   </body>
 </html>

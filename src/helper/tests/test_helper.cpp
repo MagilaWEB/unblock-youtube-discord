@@ -110,6 +110,7 @@ public:
 		return ZapretHelper::_makeSnapshotChunk(k, seq, i, n, d);
 	}
 	std::string makeStatsSignal(size_t q, size_t c, size_t k) const { return ZapretHelper::_makeStatsSignal(q, c, k); }
+	std::string makePingSignal(double ms) const { return ZapretHelper::_makePingSignal(ms); }
 };
 
 TEST_CASE("isValidHost empty", "[helper][valid]")
@@ -1009,6 +1010,15 @@ TEST_CASE("makeStatsSignal format", "[helper][stats]")
 	ZapretHelperTest t;
 	CHECK(t.makeStatsSignal(47, 20, 200) == "LATEST:helper_stats:47|20|200");
 	CHECK(t.makeStatsSignal(0, 0, 0) == "LATEST:helper_stats:0|0|0");
+}
+
+TEST_CASE("makePingSignal format", "[helper][ipc]")
+{
+	// New protocol field: probe latency for the UI "отклик" metric.
+	ZapretHelperTest t;
+	CHECK(t.makePingSignal(21.4) == "LATEST:zapret_ping:21");
+	CHECK(t.makePingSignal(0.0) == "LATEST:zapret_ping:0");
+	CHECK(t.makePingSignal(513.9) == "LATEST:zapret_ping:514");
 }
 
 TEST_CASE("isTerminalError resolve-fail is terminal", "[helper][terminal]")

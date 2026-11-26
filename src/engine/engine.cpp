@@ -427,6 +427,16 @@ LRESULT __stdcall Engine::_windowHookProc(HWND hwnd, UINT msg, WPARAM w_param, L
 {
 	Engine& self = Engine::get();
 
+#ifdef _DEBUG
+	// F12 opens the WebView2 inspector. Saucer disables the browser accelerator
+	// keys (so F12/Ctrl+Shift+I do nothing by themselves) and the app disables
+	// the context menu, so this hook is the only way in. Debug builds only:
+	// that is where set_dev_tools(true) lives (see _start()). F12 arrives as a
+	// system key in some layouts, hence both messages.
+	if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && w_param == VK_F12 && self._view)
+		self._view->show_dev_tools(true);
+#endif
+
 	if (msg == WM_EXITSIZEMOVE)
 		self._onSizeMoveEnd();
 

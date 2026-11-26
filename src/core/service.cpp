@@ -101,6 +101,29 @@ void Service::_recordFailure(ServiceFailure::Stage stage, u32 win32_error)
 
 	if (_start_tick_ms != 0)
 		_last_failure.lived_ms = GetTickCount64() - _start_tick_ms;
+
+	// Every failure path funnels through here, so the progress callback gets
+	// one uniform error report (with the codes filled above) regardless of
+	// where the failure happened.
+	ServiceProgress::Stage progress_stage = ServiceProgress::Stage::Open;
+	switch (stage)
+	{
+	case ServiceFailure::Stage::Create:
+		progress_stage = ServiceProgress::Stage::Create;
+		break;
+	case ServiceFailure::Stage::Start:
+		progress_stage = ServiceProgress::Stage::Start;
+		break;
+	case ServiceFailure::Stage::WaitRunning:
+	case ServiceFailure::Stage::UnexpectedStop:
+		progress_stage = ServiceProgress::Stage::WaitRunning;
+		break;
+	case ServiceFailure::Stage::Open:
+	default:
+		break;
+	}
+
+	_report(progress_stage, true);
 }
 
 bool Service::isRun()
@@ -126,6 +149,30 @@ void Service::_refreshCachedRunning()
 	_cached_running.store(state == SERVICE_START_PENDING || state == SERVICE_RUNNING, std::memory_order_relaxed);
 }
 
+void Service::setProgressCallback(ProgressCallback callback)
+{
+	_progress = std::move(callback);
+}
+
+void Service::_report(ServiceProgress::Stage stage, bool error)
+{
+	if (!_progress)
+		return;
+
+	ServiceProgress progress;
+	progress.stage = stage;
+	progress.error = error;
+	if (error)
+	{
+		progress.win32_error		= _last_failure.win32_error;
+		progress.win32_exit_code	= _last_failure.win32_exit_code;
+		progress.specific_exit_code = _last_failure.specific_exit_code;
+		progress.lived_ms			= _last_failure.lived_ms;
+	}
+
+	_progress(progress);
+}
+
 // -----------------------------------------------------------------------------
 // Internal methods
 // -----------------------------------------------------------------------------
@@ -146,6 +193,8 @@ void Service::open()
 	CRITICAL_SECTION_RAII(_lock);
 	if (_sc)
 		return;
+
+	_report(ServiceProgress::Stage::Open);
 
 	_initScManager();
 
@@ -171,6 +220,8 @@ void Service::create()
 	CRITICAL_SECTION_RAII(_lock);
 
 	ASSERT_ARGS(!_sc, "The service [{}] has already been found or created, it cannot be recreated!", _name);
+
+	_report(ServiceProgress::Stage::Create);
 
 	_initScManager();
 
@@ -324,6 +375,8 @@ void Service::start()
 		return;
 	}
 
+	_report(ServiceProgress::Stage::Start);
+
 	InputConsole::textPlease(Localization::Str{ "str_wait_starting_service" }(), true, _name);
 
 	std::vector<pcstr> argv;
@@ -393,6 +446,8 @@ void Service::start()
 
 	// The process is alive from here on: this tick anchors lived_ms and the
 	// event log window the diagnostics look at.
+	_report(ServiceProgress::Stage::WaitRunning);
+
 	_start_tick_ms = GetTickCount64();
 	update();
 
@@ -428,6 +483,7 @@ void Service::start()
 	{
 		clearLastFailure();
 		InputConsole::textOk(Localization::Str{ "str_success_start_service" }(), _name);
+		_report(ServiceProgress::Stage::Done);
 	}
 	else
 	{
@@ -505,6 +561,8 @@ void Service::stop()
 	if (_config.sc_status.dwCurrentState == SERVICE_STOPPED)
 		return;
 
+	_report(ServiceProgress::Stage::Stop);
+
 	InputConsole::textPlease(Localization::Str{ "str_wait_stopping_service" }(), true, _name);
 
 	bool stopped   = false;
@@ -518,12 +576,16 @@ void Service::stop()
 
 	send_stop();
 
+	_report(ServiceProgress::Stage::WaitStopped);
+
 	_waitStatusService(SERVICE_RUNNING, SERVICE_STOPPED, send_stop);
 	_waitStatusService(SERVICE_STOP_PENDING, SERVICE_STOPPED, send_stop);
 
 	update();
 	if (stopped && _config.sc_status.dwCurrentState == SERVICE_STOPPED)
 		InputConsole::textOk(Localization::Str{ "str_success_stop_service" }(), _name);
+
+	_report(ServiceProgress::Stage::Done);
 }
 
 void Service::remove()

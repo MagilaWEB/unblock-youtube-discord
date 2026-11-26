@@ -8,6 +8,7 @@ import core.service_diagnostics;
 import core.types;
 
 export import unblock.app_update;
+export import unblock.changelog;
 export import unblock.dns_host;
 export import unblock.dns_proxy;
 export import unblock.domain_testing;
@@ -23,6 +24,26 @@ export struct ZapretRate
 	float down{ 0.F };
 	float up{ 0.F };
 };
+
+/** Lua-reported rating of one strategy (the ladder's w= / v= columns).
+ *  weight is the decayed success score, speed the measured goodput in B/s;
+ *  both are 0 until Lua has measured the strategy. */
+export struct StrategyRating
+{
+	double weight{ 0.0 };
+	double speed{ 0.0 };
+};
+
+/** One live-console line (LOG signal) from the engine or its helper. */
+export struct EngineConsoleLine
+{
+	std::string level;	  // OK / WARNING / INFO
+	std::string text;
+};
+
+/** Parses the Lua strategy-ladder payload "N=w,v;N=w,v;..." into
+ *  "strategy_N" -> {weight, speed}. Free function so it is unit-testable. */
+export std::map<std::string, StrategyRating> parseStrategyLadder(std::string_view payload);
 
 /** Passive autopick round (Zapret2): pure rules over helper verdict sets.
  *  No curl here — verdicts arrive from live traffic (helper probes
@@ -125,6 +146,10 @@ private:
 	std::unique_ptr<DNSHost>	   _dns_hosts;
 
 	std::list<std::string> _section_opt_service_names{};
+
+	// Start timestamp of the currently applied bypass (the "Работает уже"
+	// metric). Set by startService(), cleared by stop/remove.
+	std::optional<std::chrono::steady_clock::time_point> _zapret_started;
 
 	TgProxy _tg_proxy;
 
@@ -254,9 +279,6 @@ public:
 	std::vector<std::pair<std::string, std::string>> helperValidHosts();
 	/** Fully-tried hosts: every strategy failed, nothing left to attempt. */
 	std::vector<std::pair<std::string, std::string>> helperExhaustedHosts();
-	/** Hosts whose probe died on name resolution: the helper tags them
-	 *  exhausted under the "dns" strategy. */
-	std::vector<std::string>						 helperDnsDeadHosts();
 
 	/** Last helper pool load snapshot (zeros when the helper is silent). */
 	HelperStats helperStats();
@@ -264,6 +286,21 @@ public:
 	/** Last reported throughput of the traffic passing through the applied
 	 *  strategies, split by direction, bytes/sec (zeros when silent). */
 	ZapretRate zapretRateBps();
+
+	/** Uptime of the currently applied bypass: time since startService()
+	 *  brought an engine up. nullopt when nothing is running. */
+	[[nodiscard]] std::optional<std::chrono::seconds> zapretUptime();
+
+	/** Probe latency in ms as measured by the helper's HTTP probe (time to
+	 *  first byte). Negative when unknown/stale. */
+	[[nodiscard]] double zapretPingMs();
+
+	/** Lua strategy ladder: "strategy_N" -> {weight, speed}. Empty until the
+	 *  running engine reports it. */
+	[[nodiscard]] std::map<std::string, StrategyRating> zapretLadder();
+
+	/** Live console: drains the buffered LOG lines from the engine/helper. */
+	[[nodiscard]] std::vector<EngineConsoleLine> drainConsole();
 
 	/** Bare hostnames of the current domain_test lists (what LIST: carries).
 	 *  Filtered to helper-verdictable names. */

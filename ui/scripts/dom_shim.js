@@ -65,6 +65,12 @@ window.__dom_prepend = function (hp, hc) {
 	if (__dom[hp] && __dom[hc])
 		__dom[hp].insertBefore(__dom[hc], __dom[hp].firstChild);
 };
+// A real move: unlike the idempotent append/prepend, a node already under this
+// parent is re-added to reorder it. Guarded so a null handle is a no-op.
+window.__dom_move = function (hp, hc) {
+	if (__dom[hp] && __dom[hc])
+		__dom[hp].appendChild(__dom[hc]);
+};
 
 // Idempotent attach: the WebView2 backend was observed (Release only) to
 // re-execute a slice of already-fired scripts seconds later. Re-appending an

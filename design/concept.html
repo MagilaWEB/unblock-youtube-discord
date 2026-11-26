@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Unblock — концепт интерфейса</title>
+  <style>
+    /* ============================================================
+       Unblock UI concept — self-contained mock. No build, no deps.
+       Data on screen is simulated; the app itself is untouched.
+       ============================================================ */
+
+    :root {
+      --bg: #07090f;
+      --bg-soft: #0c1018;
+      --panel: rgba(20, 26, 38, 0.72);
+      --panel-strong: rgba(26, 33, 48, 0.92);
+      --stroke: rgba(140, 170, 255, 0.14);
+      --stroke-strong: rgba(140, 170, 255, 0.28);
+      --text: #e8edf7;
+      --text-dim: #93a0bd;
+      --text-faint: #5d6a87;
+      --accent: #4f7dff;
+      --accent-2: #22d3ee;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --bad: #f87171;
+      --violet: #a78bfa;
+      --radius: 18px;
+      --radius-sm: 12px;
+      --shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.9);
+      --rail: 76px;
+      --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+      --ui: "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: var(--ui);
+      color: var(--text);
+      background:
+        radial-gradient(900px 520px at 78% -10%, rgba(79, 125, 255, 0.20), transparent 62%),
+        radial-gradient(760px 480px at -6% 108%, rgba(34, 211, 238, 0.14), transparent 60%),
+        radial-gradient(620px 420px at 52% 130%, rgba(167, 139, 250, 0.12), transparent 60%),
+        var(--bg);
+      overflow: hidden;
+    }
+
+    ::selection { background: rgba(79, 125, 255, 0.35); }
+
+    /* ---------- scrollbars ---------- */
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(140, 170, 255, 0.3) transparent;
+    }
+
+    ::-webkit-scrollbar { width: 11px; height: 11px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(120, 150, 255, 0.5), rgba(79, 125, 255, 0.45));
+      border: 3px solid transparent;
+      background-clip: padding-box;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, rgba(150, 180, 255, 0.75), rgba(79, 125, 255, 0.7));
+      border: 3px solid transparent;
+      background-clip: padding-box;
+    }
+    ::-webkit-scrollbar-corner { background: transparent; }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; flex: 0 0 auto; }
+
+    /* ---------- shell ---------- */
+
+    .app {
+      display: grid;
+      grid-template-columns: var(--rail) 1fr;
+      height: 100vh;
+    }
+
+    /* Рейл занимает колонку фиксированной ширины, а панель при наведении
+       разворачивается поверх контента и layout не двигает. */
+    .rail {
+      position: relative;
+      width: var(--rail);
+      z-index: 5;
+    }
+
+    /* Рейл-капсула: панель не на всю высоту, а плавающая капсула по центру
+       слева; кнопки круглые, активная — залитый круг. Палитра родная. */
+    .rail-panel {
+      position: absolute;
+      top: 50%;
+      left: 14px;
+      transform: translateY(-50%);
+      width: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 6px;
+      border: 1px solid var(--stroke);
+      border-radius: 30px;
+      background: linear-gradient(180deg, rgba(12, 16, 26, 0.94), rgba(9, 12, 20, 0.86));
+      backdrop-filter: blur(18px);
+      box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.92);
+      overflow: hidden;
+      transition: width 0.2s ease, padding 0.2s ease, border-radius 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .logo {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.5px;
+      color: #061021;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      box-shadow: 0 10px 26px -10px rgba(79, 125, 255, 0.9);
+      margin: 0 0 8px;
+      transition: width 0.2s ease, border-radius 0.2s ease, margin 0.2s ease;
+    }
+
+    .rail nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      align-items: center;
+    }
+
+    .nav-item {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      gap: 0;
+      border: 1px solid transparent;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, transform 0.18s ease,
+        padding 0.18s ease, gap 0.18s ease, width 0.18s ease, border-radius 0.18s ease;
+    }
+
+    .nav-item svg { width: 21px; height: 21px; flex: 0 0 auto; }
+
+    .nav-item:hover { color: var(--text); background: rgba(120, 150, 255, 0.10); transform: translateY(-1px); }
+
+    .nav-item.active {
+      color: #fff;
+      border-color: transparent;
+      background: linear-gradient(140deg, var(--accent), var(--accent-2));
+      box-shadow: 0 14px 28px -16px rgba(79, 125, 255, 1);
+    }
+
+    /* Полоска слева не нужна: активный пункт — залитый круг. */
+    .nav-item.active::before { display: none; }
+
+    /* Подпись живёт в самой кнопке: в компактном виде сжата в ноль, при
+       развороте панели растягивается. Панель обрезает её по краю, поэтому
+       никаких всплывающих тултипов и мигания при сворачивании. */
+    .nav-item::after {
+      content: attr(data-label);
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 13px;
+      color: inherit;
+      /* Collapse: width shrinks first, the text fades only as the panel closes
+         (no abrupt pop). Expand overrides this with an immediate fade-in. */
+      transition: max-width 0.16s ease, opacity 0.12s ease 0.14s;
+    }
+
+    /* Меню разворачивается при наведении поверх контента: подписи занимают
+       место тултипов, а колонка рейла остаётся прежней ширины. */
+    /* Наведение разворачивает капсулу в широкую пилюлю: круглая кнопка
+       становится строкой с подписью. */
+    .rail:hover .rail-panel {
+      width: 212px;
+      padding: 12px 10px;
+      border-radius: 26px;
+      box-shadow: 26px 0 60px -34px rgba(0, 0, 0, 0.85);
+    }
+    .rail:hover .nav-item {
+      width: 190px;
+      justify-content: flex-start;
+      gap: 10px;
+      padding: 0 14px;
+      border-radius: 14px;
+    }
+    .rail:hover .nav-item::after { max-width: 200px; opacity: 1; transition: max-width 0.2s ease, opacity 0.12s ease; }
+    .rail:hover .logo { width: 190px; border-radius: 14px; margin: 0 0 8px; }
+
+    .metric-row {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--stroke);
+    }
+
+    /* ---------- движок, конфигурация, настройки ---------- */
+    .cfg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .cfg-card .cfg-grid { grid-template-columns: 1fr; }
+    @media (max-width: 980px) { .cfg-grid { grid-template-columns: 1fr; } }
+    .fld { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: var(--text-dim); }
+    .fld .fk small { color: var(--text-faint); font-weight: 400; }
+    .fld .field, .fld .select { width: 100%; }
+    .select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding: 10px 34px 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke-strong, var(--stroke));
+      background-color: var(--panel-strong);
+      color: var(--text);
+      font: 500 13px/1.2 var(--ui);
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%), linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+      background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    .select:disabled { opacity: 0.5; }
+    .cfg-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+    .hint-inline { color: var(--text-faint); font-size: 12px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+    @media (max-width: 980px) { .kv-grid { grid-template-columns: 1fr 1fr; } }
+
+    .spark-legend .lg { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 6px; vertical-align: -1px; }
+    .spark-legend .lg-down { background: #4f7dff; }
+    .spark-legend .lg-up { background: #a78bfa; }
+
+    /* ---------- режимы «Просто / Экспертно» ---------- */
+    body[data-mode] .s-only { display: none; }
+    body[data-mode="simple"] .s-only { display: block; }
+    body[data-mode="simple"] .hero-side.s-only { display: flex; }
+    /* Когда подробности раскрыты, простая сводка уступает место экспертной:
+       иначе два hero-side встают рядом и ломают сетку. Кнопка «Скрыть
+       подробности» остаётся — прячем только её содержимое. */
+    body[data-mode="simple"] .view.show-x .s-statuses,
+    body[data-mode="simple"] .view.show-x .s-verdicts,
+    body[data-mode="simple"] .view.show-x .s-note { display: none; }
+    body[data-mode="simple"] #view-zapret:not(.show-x) .x-hide,
+    body[data-mode="simple"] #view-unblock:not(.show-x) .x-hide { display: none; }
+
+    .seg { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--stroke); border-radius: 12px; background: rgba(120, 150, 255, 0.08); }
+    .seg button { border: 0; background: transparent; color: var(--text-dim); font: 600 12px/1 var(--ui); padding: 7px 12px; border-radius: 9px; cursor: pointer; }
+    .seg button.active { color: #fff; background: linear-gradient(140deg, rgba(79, 125, 255, 0.36), rgba(34, 211, 238, 0.18)); }
+
+    .s-statuses { display: flex; flex-direction: column; gap: 8px; }
+    .s-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--stroke); border-radius: var(--radius-sm); background: rgba(120, 150, 255, 0.05); }
+    .s-row .dot { margin-top: 5px; }
+    .s-row.ok .dot { background: var(--ok); }
+    .s-row.warn .dot { background: var(--warn); }
+    .s-row.bad .dot { background: var(--bad); }
+    .s-t { font-weight: 700; font-size: 13.5px; }
+    .s-d { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+
+    .s-verdicts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+    .s-card { border: 1px solid var(--stroke); border-radius: var(--radius-sm); background: var(--panel); padding: 18px 20px; }
+    .s-card .s-num { font: 800 30px/1 var(--mono); }
+    .s-card.ok .s-num { color: var(--ok); }
+    .s-card.bad .s-num { color: var(--bad); }
+    .s-card .s-lbl { color: var(--text-dim); font-size: 13px; margin-top: 6px; }
+    .s-note { color: var(--text-dim); font-size: 13px; margin: 0 0 14px; }
+    .reveal { align-self: flex-start; white-space: nowrap; }
+    @media (max-width: 900px) { .s-verdicts { grid-template-columns: 1fr; } }
+
+    /* ---------- top bar ---------- */
+
+    .shell { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--stroke);
+      background: rgba(9, 12, 20, 0.55);
+      backdrop-filter: blur(16px);
+      -webkit-app-region: drag;
+    }
+
+    .brand { display: flex; align-items: baseline; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.2px; }
+    .brand .ver { font: 600 11px/1 var(--mono); color: var(--text-faint); letter-spacing: 0; }
+    .brand .tag { font: 600 10px/1 var(--ui); text-transform: uppercase; letter-spacing: 0.14em; color: var(--violet); border: 1px solid rgba(167, 139, 250, 0.4); padding: 4px 8px; border-radius: 999px; }
+
+    .pill-set { display: flex; gap: 8px; flex-wrap: wrap; -webkit-app-region: no-drag; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: var(--panel);
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+
+    .pill.ok { color: #c8ffe9; border-color: rgba(52, 211, 153, 0.4); }
+    .pill.ok .dot { background: var(--ok); box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.16); animation: pulse 2.2s infinite; }
+
+    .pill.warn { color: #ffe9c2; border-color: rgba(251, 191, 36, 0.42); }
+    .pill.warn .dot { background: var(--warn); }
+
+    .pill.bad { color: #ffd9d9; border-color: rgba(248, 113, 113, 0.42); }
+    .pill.bad .dot { background: var(--bad); }
+
+    .pill.hidden { display: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .top-actions { margin-left: auto; display: flex; gap: 8px; -webkit-app-region: no-drag; }
+
+    /* ---------- canvas ---------- */
+
+    .canvas { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 22px; scroll-behavior: smooth; }
+
+    .view { display: none; animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .view.active { display: block; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    .view-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+    .view-head h1 { margin: 0; font-size: 30px; letter-spacing: -0.7px; }
+    .view-head p { margin: 0 0 3px; color: var(--text-dim); font-size: 13.5px; max-width: 78ch; }
+    .view-head .spacer { flex: 1; }
+
+    /* ---------- cards ---------- */
+
+    .card {
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .card h2 { margin: 0 0 4px; font-size: 15px; letter-spacing: -0.2px; }
+    .card .sub { margin: 0 0 14px; color: var(--text-faint); font-size: 12px; }
+    .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .card-head .spacer { flex: 1; }
+
+    .grid { display: grid; gap: 16px; }
+    .grid.hero { grid-template-columns: minmax(340px, 1.15fr) minmax(300px, 1fr); }
+    .grid.two { grid-template-columns: 1fr 1fr; }
+    .grid.work { grid-template-columns: minmax(0, 1.5fr) minmax(330px, 1fr); align-items: start; }
+    @media (max-width: 1180px) { .grid.work { grid-template-columns: 1fr; } }
+    /* auto-fit: в простом режиме помощник скрыт, и автоподбор занимает всю ширину */
+    .grid.pair { grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); align-items: start; }
+    .pair .kv-grid { grid-template-columns: repeat(3, 1fr); }
+
+    /* masonry: карточки не выравниваются по строке, а пакуются в две колонки */
+    .masonry { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+    .masonry.single { grid-template-columns: 1fr; }
+    .mcol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    @media (max-width: 1080px) { .masonry { grid-template-columns: 1fr; } }
+    .grid.three { grid-template-columns: repeat(3, 1fr); }
+    .grid.telemetry { grid-template-columns: repeat(4, 1fr); }
+
+    @media (max-width: 1080px) {
+      .grid.hero, .grid.two, .grid.three, .grid.telemetry { grid-template-columns: 1fr; }
+      .canvas { padding: 16px; }
+    }
+
+    /* ---------- hero status ---------- */
+
+    .hero { display: grid; grid-template-columns: 156px 1fr; gap: 18px; align-items: center; }
+
+    @media (max-width: 720px) { .hero { grid-template-columns: 1fr; } }
+
+    .orb {
+      --pct: 95;
+      --orb-c1: var(--accent-2);
+      --orb-c2: var(--accent);
+      --orb-track: rgba(120, 150, 255, 0.16);
+      --orb-glow: rgba(79, 125, 255, 0.35);
+      position: relative;
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(closest-side, rgba(7, 9, 15, 0.92) 68%, transparent 69%),
+        conic-gradient(from 210deg, var(--orb-c1) 0%, var(--orb-c2) calc(var(--pct) * 1%), var(--orb-track) calc(var(--pct) * 1%), var(--orb-track) 100%);
+      filter: drop-shadow(0 20px 40px var(--orb-glow));
+      animation: float 6s ease-in-out infinite;
+      transition: filter 0.4s ease;
+    }
+
+    .orb.band-warn { --orb-c1: #fdba74; --orb-c2: var(--warn); --orb-glow: rgba(251, 191, 36, 0.35); }
+    .orb.band-bad { --orb-c1: #fca5a5; --orb-c2: var(--bad); --orb-glow: rgba(248, 113, 113, 0.35); }
+    .orb.paused { --orb-c1: #94a3b8; --orb-c2: #64748b; --orb-glow: rgba(100, 116, 139, 0.3); }
+
+    .orb::after {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.12);
+      animation: spin 26s linear infinite;
+    }
+
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .orb-core { position: relative; text-align: center; width: 72%; }
+    .orb-core .state { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+    .orb-core .state.ok {
+      color: #86efac;
+      text-shadow: 0 0 7px rgba(52, 211, 153, 0.5), 0 0 16px rgba(52, 211, 153, 0.22);
+    }
+    .orb-core .state.off { color: var(--text-faint); }
+    .orb-core .pct { font: 700 14px/1 var(--mono); color: var(--text-dim); margin: 4px 0 3px; }
+    .orb-core .meta { font: 600 10px/1.3 var(--ui); color: var(--text-dim); }
+
+    .hero-side { display: flex; flex-direction: column; gap: 12px; }
+    .hero-side .lead { font-size: 14px; color: var(--text-dim); line-height: 1.55; margin: 0; }
+
+    .hero-facts { display: flex; flex-direction: column; gap: 9px; }
+    .fact { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+    .fact .fk { color: var(--text-faint); font-size: 11.5px; min-width: 132px; }
+    .fact .fv { font: 600 12.5px/1.4 var(--mono); color: var(--text); }
+    .hintline { margin: 0; color: var(--text-faint); font-size: 12px; line-height: 1.5; }
+
+    .spark {
+      width: 100%;
+      height: 128px;
+      display: block;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--stroke);
+      background: linear-gradient(180deg, rgba(79, 125, 255, 0.10), rgba(79, 125, 255, 0.02));
+    }
+
+    .spark-legend { display: flex; gap: 16px; font: 600 11px/1 var(--mono); color: var(--text-faint); }
+    .spark-legend b { color: var(--text); font-weight: 700; }
+
+    /* ---------- buttons ---------- */
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 11px 16px;
+      border-radius: 13px;
+      border: 1px solid var(--stroke-strong);
+      background: var(--panel);
+      color: var(--text);
+      font: 600 13px/1 var(--ui);
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+      -webkit-app-region: no-drag;
+    }
+
+    .btn:hover { transform: translateY(-1px); border-color: rgba(140, 170, 255, 0.5); }
+    .btn:active { transform: translateY(0); }
+    .btn svg { width: 16px; height: 16px; }
+
+    .btn.primary {
+      border-color: transparent;
+      color: #05101f;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      box-shadow: 0 14px 30px -16px rgba(79, 125, 255, 1);
+    }
+
+    .btn.danger { color: #ffd9d9; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.10); }
+    .btn.ghost { background: transparent; }
+    .btn.wide { width: 100%; }
+    .btn.lg { padding: 15px 20px; font-size: 14px; border-radius: 15px; }
+    .btn[disabled] { opacity: 0.45; pointer-events: none; }
+
+    /* ---------- telemetry ---------- */
+
+    .metric { display: flex; align-items: baseline; gap: 8px; }
+    .metric .k { font: 600 10.5px/1 var(--ui); text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-faint); }
+    .metric .v { font: 700 15px/1 var(--mono); letter-spacing: -0.2px; }
+    .metric .v small { font-size: 11px; color: var(--text-dim); font-weight: 600; }
+    .metric .v.small { font-size: 13px; }
+    .metric .sub { font-size: 11.5px; color: var(--text-faint); }
+
+    /* ---------- services ---------- */
+
+    .services { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+
+    .svc {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke);
+      background: linear-gradient(150deg, rgba(120, 150, 255, 0.06), transparent);
+      cursor: pointer;
+      transition: border-color 0.16s ease, transform 0.16s ease, background 0.16s ease;
+    }
+
+    .svc:hover { transform: translateY(-2px); border-color: var(--stroke-strong); }
+
+    .svc.on { border-color: rgba(52, 211, 153, 0.4); background: linear-gradient(150deg, rgba(52, 211, 153, 0.12), transparent); }
+    .svc.locked { cursor: default; opacity: 0.78; }
+    .svc.locked:hover { transform: none; }
+
+    .svc .ico {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: rgba(120, 150, 255, 0.12);
+      color: var(--text-dim);
+      flex: 0 0 auto;
+    }
+
+    .svc.on .ico { background: rgba(52, 211, 153, 0.16); color: var(--ok); }
+    .svc .ico svg { width: 15px; height: 15px; }
+
+    .svc .body { min-width: 0; }
+    .svc .name { font-weight: 650; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .svc .hint { font: 600 9.5px/1.35 var(--mono); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .switch {
+      margin-left: auto;
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke-strong);
+      background: rgba(120, 150, 255, 0.10);
+      position: relative;
+      flex: 0 0 auto;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: transform 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s ease;
+    }
+
+    .svc.on .switch { background: rgba(52, 211, 153, 0.28); border-color: rgba(52, 211, 153, 0.55); }
+    .svc.on .switch::after { transform: translateX(14px); background: var(--ok); }
+
+    /* ---------- custom lists ---------- */
+
+    .lists-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+    @media (max-width: 900px) { .lists-grid { grid-template-columns: 1fr; } }
+
+    .list-block {
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--stroke);
+      border-radius: 12px;
+      padding: 10px 11px 11px;
+      background: rgba(120, 150, 255, 0.04);
+    }
+
+    .list-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .list-name { font-weight: 650; font-size: 12.5px; }
+    .list-note { font: 600 9.5px var(--mono); color: var(--text-faint); }
+    .list-head .chip { margin-left: auto; }
+
+    .list-items { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .list-items:empty { display: none; }
+    .list-input { width: 100%; margin-top: auto; flex: 0 0 auto; }
+
+    .chip .x { margin-left: 5px; cursor: pointer; opacity: 0.55; font-weight: 700; }
+    .chip .x:hover { opacity: 1; color: var(--bad); }
+
+    /* ---------- strategy ladder ---------- */
+
+    .ladder { display: flex; flex-direction: column; gap: 9px; }
+
+    .rung {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 11px 13px;
+      border-radius: 13px;
+      border: 1px solid var(--stroke);
+      background: var(--panel);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .rung:hover { border-color: var(--stroke-strong); transform: translateX(2px); }
+    .rung.current { border-color: rgba(79, 125, 255, 0.55); background: linear-gradient(120deg, rgba(79, 125, 255, 0.16), rgba(34, 211, 238, 0.06)); }
+    .rung.dead { opacity: 0.55; }
+
+    .rung .no { font: 800 15px/1 var(--mono); color: var(--text-dim); text-align: center; }
+    .rung.current .no { color: var(--accent-2); }
+
+    .rung .title { font-weight: 650; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .rung .title .tag { font: 700 10px/1 var(--mono); color: var(--text-faint); border: 1px solid var(--stroke); border-radius: 999px; padding: 3px 7px; }
+    .rung .title .tag.good { color: #bff7e0; border-color: rgba(52, 211, 153, 0.4); }
+    .rung .title .tag.bad { color: #ffd9d9; border-color: rgba(248, 113, 113, 0.4); }
+    .rung .meta { font: 600 11px/1.6 var(--mono); color: var(--text-faint); }
+
+    .rung .weight { width: 120px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+    .rung .weight .track { width: 100%; height: 6px; border-radius: 6px; background: rgba(120, 150, 255, 0.14); overflow: hidden; }
+    .rung .weight .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--violet), var(--accent)); }
+    .rung .weight .val { font: 700 10.5px/1 var(--mono); color: var(--text-dim); }
+
+    /* ---------- autopick ---------- */
+
+    .autopick { display: flex; flex-direction: column; gap: 12px; }
+    .steps { display: flex; gap: 8px; flex-wrap: wrap; }
+    .step { flex: 1; min-width: 150px; padding: 11px 12px; border-radius: 13px; border: 1px solid var(--stroke); background: rgba(120, 150, 255, 0.05); }
+    .step .t { font-size: 12.5px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+    .step .d { font: 600 11px/1.5 var(--mono); color: var(--text-faint); margin-top: 5px; }
+    .step.done { border-color: rgba(52, 211, 153, 0.4); }
+    .step.done .t::before { content: "✓"; color: var(--ok); }
+    .step.run { border-color: rgba(79, 125, 255, 0.5); }
+    .step.run .t::before { content: "◍"; color: var(--accent-2); animation: pulse 1.4s infinite; }
+    .step.wait .t::before { content: "○"; color: var(--text-faint); }
+
+    .ap-pre { display: flex; align-items: baseline; gap: 8px; }
+    .ap-pre .k { font: 600 11px var(--ui); color: var(--text-dim); }
+    .ap-pre .v { font: 700 15px var(--mono); }
+    .ap-bar { height: 6px; border-radius: 999px; background: rgba(120, 150, 255, 0.12); overflow: hidden; margin-top: 8px; }
+    .ap-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.2s linear; }
+    #ap-verdict { color: var(--text-faint); font-size: 12px; }
+    #ap-verdict.ok { color: var(--ok); }
+    #ap-verdict.bad { color: var(--warn); }
+
+    /* ---------- verdict board ---------- */
+
+    .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 1080px) { .board { grid-template-columns: 1fr 1fr; } }
+
+    .col { border: 1px solid var(--stroke); border-radius: 15px; background: var(--panel); padding: 13px; min-height: 220px; display: flex; flex-direction: column; }
+    .col h3 { margin: 0 0 10px; font-size: 12.5px; display: flex; align-items: center; gap: 8px; color: var(--text-dim); }
+    .col h3 .n { margin-left: auto; font: 700 12px/1 var(--mono); color: var(--text); }
+    .col .chips { display: flex; flex-wrap: wrap; gap: 7px; align-content: flex-start; }
+
+    .chip { font: 600 11px/1 var(--mono); padding: 6px 9px; border-radius: 9px; border: 1px solid var(--stroke); background: rgba(120, 150, 255, 0.07); color: var(--text-dim); }
+    .chip.ok { color: #bff7e0; border-color: rgba(52, 211, 153, 0.35); }
+    .chip.bad { color: #ffd9d9; border-color: rgba(248, 113, 113, 0.35); }
+    .chip.warn { color: #ffe9c2; border-color: rgba(251, 191, 36, 0.35); }
+    .chip.mute { color: var(--text-faint); }
+
+    /* ---------- verdicts: share bar ---------- */
+
+    .share-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: rgba(120, 150, 255, 0.12); }
+    .share-bar i { display: block; height: 100%; }
+    .share-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--text-dim); }
+    .share-legend b { color: var(--text); font-family: var(--mono); }
+
+    .col .chips { max-height: 340px; overflow: auto; padding-right: 4px; }
+
+    /* ---------- log console ---------- */
+
+    .console {
+      font: 500 12px/1.75 var(--mono);
+      color: var(--text-dim);
+      background: rgba(5, 7, 12, 0.72);
+      border: 1px solid var(--stroke);
+      border-radius: 14px;
+      padding: 12px 14px;
+      height: 268px;
+      overflow: auto;
+    }
+
+    .console .ln { white-space: pre-wrap; word-break: break-word; }
+    .console .ts { color: var(--text-faint); }
+    .console .lv-info { color: #9db4ff; }
+    .console .lv-ok { color: var(--ok); }
+    .console .lv-warn { color: var(--warn); }
+    .console .lv-bad { color: var(--bad); }
+    .console .lv-dim { color: var(--text-faint); }
+
+    /* ---------- dns ---------- */
+
+    .dns-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .add-row { display: flex; gap: 10px; margin-top: 12px; }
+
+    .field {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke);
+      background: rgba(120, 150, 255, 0.06);
+      color: var(--text);
+      font: 500 12.5px/1.4 var(--mono);
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .field:focus { border-color: var(--stroke-strong); background: rgba(120, 150, 255, 0.10); }
+    .field::placeholder { color: var(--text-faint); }
+
+    .btn:focus-visible,
+    .field:focus-visible,
+    .nav-item:focus-visible,
+    .icon-btn:focus-visible,
+    .svc:focus-visible {
+      outline: 2px solid var(--accent-2);
+      outline-offset: 2px;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      border: 1px solid var(--stroke);
+      background: transparent;
+      color: var(--text-faint);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover { color: var(--bad); border-color: rgba(248, 113, 113, 0.4); }
+
+    .dns-row {
+      display: grid;
+      grid-template-columns: 34px 1fr auto auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 13px;
+      border: 1px solid var(--stroke);
+      border-radius: 13px;
+      background: var(--panel);
+    }
+
+    .dns-row.primary { border-color: rgba(79, 125, 255, 0.5); }
+
+    .dns-row .drag { color: var(--text-faint); cursor: grab; display: grid; place-items: center; }
+    .dns-row .host { font: 600 12.5px/1.4 var(--mono); word-break: break-all; }
+    .dns-row .type { font: 700 10px/1 var(--ui); text-transform: uppercase; letter-spacing: 0.1em; color: var(--violet); }
+    .dns-row .lat { height: 7px; border-radius: 7px; background: rgba(120, 150, 255, 0.14); overflow: hidden; }
+    .dns-row .lat i { display: block; height: 100%; background: linear-gradient(90deg, var(--ok), var(--accent-2)); }
+    .dns-row .ms { font: 700 11px/1 var(--mono); color: var(--text-dim); text-align: right; }
+
+    .note {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 14px;
+      border-radius: 15px;
+      border: 1px solid rgba(167, 139, 250, 0.32);
+      background: linear-gradient(140deg, rgba(167, 139, 250, 0.13), transparent);
+    }
+
+    .note .ico { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(167, 139, 250, 0.18); color: var(--violet); }
+    .note p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+    .note b { color: var(--text); }
+
+    /* ---------- tutorial / about ---------- */
+
+    .steps-timeline { display: flex; flex-direction: column; gap: 12px; }
+    .tl { display: grid; grid-template-columns: 44px 1fr; gap: 14px; }
+    .tl .num { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font: 800 16px/1 var(--mono); color: var(--accent-2); border: 1px solid var(--stroke-strong); background: rgba(79, 125, 255, 0.10); }
+    .tl .txt h3 { margin: 2px 0 5px; font-size: 14.5px; }
+    .tl .txt p { margin: 0; color: var(--text-dim); font-size: 13px; line-height: 1.6; }
+
+    .about-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+    @media (max-width: 1080px) { .about-grid { grid-template-columns: 1fr; } }
+
+    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--stroke); font-size: 13px; }
+    .kv:last-child { border-bottom: 0; }
+    .kv .k { color: var(--text-faint); }
+    .kv .v { font: 600 12.5px/1.4 var(--mono); }
+
+    .link-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .link-row a { text-decoration: none; }
+
+    .concept-badge {
+      position: fixed;
+      right: 18px;
+      bottom: 16px;
+      z-index: 40;
+      font: 700 10.5px/1 var(--ui);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--violet);
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      background: var(--panel-strong);
+      padding: 9px 12px;
+      border-radius: 999px;
+      box-shadow: var(--shadow);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body data-mode="simple">
+  <div class="app">
+    <aside class="rail">
+      <div class="rail-panel">
+        <div class="logo" title="Unblock">U</div>
+        <nav id="nav">
+        <button class="nav-item active" data-view="zapret" data-label="Zapret">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4.5 13.5H11L9.5 22 19 9.5h-6.5L13 2Z"/></svg>
+        </button>
+        <button class="nav-item" data-view="unblock" data-label="Вердикты">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5h16M4 12h10M4 19h13"/><circle cx="18.5" cy="12" r="2.2"/></svg>
+        </button>
+        <button class="nav-item" data-view="dns" data-label="DNS-прокси">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+        </button>
+        <button class="nav-item" data-view="tg" data-label="Telegram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m21 4-3 16-6-5-3 3v-5L21 4Z"/><path d="M9 18 4.5 13 21 4"/></svg>
+        </button>
+        <button class="nav-item" data-view="tutorial" data-label="Обучение">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M8 8h8M8 12h6"/></svg>
+        </button>
+        <button class="nav-item" data-view="about" data-label="О программе">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+        </button>
+      </nav>
+      </div>
+    </aside>
+
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">Unblock <span class="ver">v1.11.0</span> <span class="tag">концепт</span></div>
+        <div class="pill-set">
+          <span class="pill ok" id="pill-engine"><span class="dot"></span> Zapret: работает</span>
+          <span class="pill" id="pill-dns"><span class="dot"></span> DNS: выключен</span>
+          <span class="pill" id="pill-tg"><span class="dot"></span> Telegram: отключён</span>
+        </div>
+        <div class="top-actions">
+          <div class="seg" id="mode-toggle">
+            <button data-mode="simple" class="active">Просто</button>
+            <button data-mode="expert">Экспертно</button>
+          </div>
+          <button class="btn ghost" id="fake-vpn">Симулировать VPN</button>
+        </div>
+      </header>
+
+      <main class="canvas">
+        <!-- ================= ZAPRET ================= -->
+        <section class="view active" id="view-zapret">
+          <div class="view-head">
+            <div>
+              <h1>Zapret</h1>
+              <p>Движок обхода, список служб и стратегии. Всё, что раньше было спрятано по вкладкам, теперь на одном экране.</p>
+            </div>
+          </div>
+
+          <div class="grid work" style="margin-bottom: 16px;">
+            <div class="card">
+              <div class="hero">
+                <div class="orb">
+                  <div class="orb-core">
+                    <div class="state ok" id="orb-state">РАБОТАЕТ</div>
+                    <div class="pct" id="orb-pct">95%</div>
+                    <div class="meta">эффективность</div>
+                  </div>
+                </div>
+                <div class="hero-side x-hide">
+                  <p class="lead">Помощник гоняет трафик по хостам, Lua судит по пакетным уликам и выбирает номер стратегии внутри текущего конфига.</p>
+                  <div class="hero-facts">
+                    <div class="fact"><span class="fk">Конфиг</span><span class="fv">strategy_super_c</span></div>
+                    <div class="fact"><span class="fk">Версия наборов</span><span class="fv">1.6.2</span></div>
+                    <div class="fact"><span class="fk">Лучшая из используемых</span><span class="fv">strategy_7 · w=9.78 · v=513 КБ/с</span></div>
+                  </div>
+                  <p class="hintline">Эффективность — доля живых хостов у текущего конфига. Стратегии у хостов разные, поэтому «одной активной» не бывает: показана лучшая из применяемых.</p>
+                  <div class="spark-legend">
+                    <span><i class="lg lg-down"></i>загрузка <b id="rate-down">29.4</b> Мбит/с</span>
+                    <span><i class="lg lg-up"></i>отдача <b id="rate-up">0.3</b> Мбит/с</span>
+                    <span>отклик <b id="ping">21</b> мс</span>
+                  </div>
+                </div>
+                <div class="hero-side s-only">
+                  <div class="s-statuses">
+                    <div class="s-row ok" id="s-engine"><span class="dot"></span><div id="s-engine-txt"><div class="s-t">Обход работает</div><div class="s-d">Трафик идёт через движок: 248 хостов из 261 подтверждены прямо сейчас.</div></div></div>
+                    <div class="s-row ok" id="s-helper"><span class="dot"></span><div id="s-helper-txt"><div class="s-t">Помощник на связи</div><div class="s-d">Гоняет пробы и передаёт вердикты по хостам.</div></div></div>
+                    <div class="s-row warn" id="s-dns"><span class="dot"></span><div id="s-dns-txt"><div class="s-t">DNS-прокси выключен</div><div class="s-d">Рекомендуем держать включённым: он отдаёт честные DNS-ответы и лечит подмену провайдера.</div></div></div>
+                  </div>
+                  <button class="btn ghost reveal">Подробности и телеметрия</button>
+                </div>
+              </div>
+              <div class="metric-row">
+                <div class="metric">
+                  <div class="k">Работает уже</div>
+                  <div class="v" id="uptime">00:41:12</div>
+                </div>
+                <div class="metric">
+                  <div class="k">Хосты</div>
+                  <div class="v">248<small> / 261 жив</small></div>
+                </div>
+                <div class="metric">
+                  <div class="k">Движок обхода</div>
+                  <div class="v small">zapret2</div>
+                  <div class="sub">обёртка SvcHost</div>
+                </div>
+              </div>
+              <canvas class="spark x-hide" id="spark" style="margin-top: 12px;"></canvas>
+            </div>
+
+            <div class="card cfg-card">
+              <div class="card-head">
+                <h2>Движок и конфигурация</h2>
+              </div>
+            <div class="cfg-grid">
+              <label class="fld"><span class="fk">Движок обхода</span>
+                <select class="select"><option>Zapret2 — winws2</option><option>Zapret1 — winws</option></select>
+              </label>
+              <label class="fld"><span class="fk">Версия набора стратегий</span>
+                <select class="select"><option>1.6.2</option><option>1.6.0</option><option>1.5.0</option><option>1.4.16</option></select>
+              </label>
+              <label class="fld"><span class="fk">Конфигурация</span>
+                <select class="select"><option>strategy_super_c</option><option>strategy_super_d</option><option>strategy_super_b</option><option>strategy_super_a</option></select>
+              </label>
+              <label class="fld"><span class="fk">Набор фейков <small>— только Zapret1</small></span>
+                <select class="select" disabled><option>auto (по умолчанию)</option></select>
+              </label>
+            </div>
+            <div class="cfg-actions">
+              <button class="btn">Запустить</button>
+              <button class="btn ghost">Остановить</button>
+              <button class="btn ghost">Проверить сайты</button>
+              <span class="hint-inline">Конфиг применяется сразу, версия набора — после перезапуска движка.</span>
+            </div>
+            </div>
+          </div>
+
+          <div class="masonry" id="expert-masonry">
+          <div class="mcol" id="mcol-a">
+          <div class="card" id="autopick-card">
+            <div class="card-head">
+              <h2>Автоподбор конфигураций</h2>
+              <div class="spacer"></div>
+              <span class="chip mute" id="pick-status">ожидание</span>
+              <button class="btn" id="btn-pick">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4.5"/></svg>
+                Запустить автоподбор
+              </button>
+              <button class="btn ghost" id="btn-pick-cancel" hidden>Отменить</button>
+            </div>
+            <div class="autopick">
+              <div class="ap-pre">
+                <span class="k">Ожидаемые хосты</span>
+                <span class="v" id="ap-expected">261</span>
+                <span class="list-note">из включённых служб; при нуле прогон не стартует</span>
+              </div>
+              <div class="steps">
+                <div class="step wait" id="ap-step-1">
+                  <div class="t">Смена конфига</div>
+                  <div class="d" id="ap-config">конфиг не менялся</div>
+                </div>
+                <div class="step wait" id="ap-step-2">
+                  <div class="t">Проба конфига</div>
+                  <div class="d" id="ap-counters">валид 0 · проверка 0 · ошибки 0 · исчерпано 0</div>
+                  <div class="ap-bar"><i id="ap-fill"></i></div>
+                </div>
+              </div>
+              <div class="meta" id="ap-verdict">Перебор идёт в фоне и не блокирует окно. Служба не поднялась — прогон останавливается, а не крутит конфиги вслепую.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Сервисы для обхода</h2>
+              <div class="spacer"></div>
+              <span class="chip mute" id="svc-count">3 из 12 включены</span>
+            </div>
+            <div class="services" id="services"></div>
+          </div>
+
+          <div class="card x-hide">
+            <div class="card-head">
+              <h2>Помощник</h2>
+              <div class="spacer"></div>
+              <span class="chip mute">настройки уходят по IPC, без перезапуска</span>
+            </div>
+            <div class="kv-grid">
+              <div class="kv"><span class="k">В очереди</span><span class="v">6</span></div>
+              <div class="kv"><span class="k">Валидные</span><span class="v">248</span></div>
+              <div class="kv"><span class="k">Ошибки</span><span class="v">4</span></div>
+              <div class="kv"><span class="k">Исчерпаны</span><span class="v">3</span></div>
+              <div class="kv"><span class="k">Без вердикта</span><span class="v">0</span></div>
+            </div>
+            <div class="cfg-grid" style="margin-top: 14px;">
+              <label class="fld"><span class="fk">Пул прогонов <small>1–64</small></span><input class="field" type="number" value="10" min="1" max="64" /></label>
+              <label class="fld"><span class="fk">Перепроверка мёртвых, мин <small>5–180</small></span><input class="field" type="number" value="10" min="5" max="180" /></label>
+              <label class="fld"><span class="fk">Прогресс ошибок, мин <small>1–30</small></span><input class="field" type="number" value="2" min="1" max="30" /></label>
+              <label class="fld"><span class="fk">Проверка ошибок, сек <small>5–300</small></span><input class="field" type="number" value="15" min="5" max="300" /></label>
+            </div>
+            <div class="cfg-actions"><button class="btn">Применить</button></div>
+          </div>
+          </div>
+
+          <div class="mcol" id="mcol-b">
+          <div class="card x-hide">
+            <div class="card-head">
+              <h2>Свои списки</h2>
+              <div class="spacer"></div>
+              <span class="chip mute">действуют вместе с сервисами выше</span>
+            </div>
+            <div class="lists-grid">
+              <div class="list-block">
+                <div class="list-head">
+                  <span class="list-name">Свои хосты</span>
+                  <span class="list-note">в обход, как сервисы</span>
+                  <span class="chip mute" id="n-hosts">0</span>
+                </div>
+                <div class="list-items" id="list-hosts"></div>
+                <input class="field list-input" id="in-hosts" data-list="hosts" placeholder="example.com и Enter" />
+              </div>
+              <div class="list-block">
+                <div class="list-head">
+                  <span class="list-name">Свои IP-set</span>
+                  <span class="list-note">адреса и подсети в обход</span>
+                  <span class="chip mute" id="n-ipset">0</span>
+                </div>
+                <div class="list-items" id="list-ipset"></div>
+                <input class="field list-input" id="in-ipset" data-list="ipset" placeholder="1.2.3.0/24 и Enter" />
+              </div>
+              <div class="list-block">
+                <div class="list-head">
+                  <span class="list-name">Исключения доменов</span>
+                  <span class="list-note">не трогать обходом</span>
+                  <span class="chip mute" id="n-dex">0</span>
+                </div>
+                <div class="list-items" id="list-dex"></div>
+                <input class="field list-input" id="in-dex" data-list="dex" placeholder="bank.ru и Enter" />
+              </div>
+              <div class="list-block">
+                <div class="list-head">
+                  <span class="list-name">Исключения IP</span>
+                  <span class="list-note">не трогать обходом</span>
+                  <span class="chip mute" id="n-iex">0</span>
+                </div>
+                <div class="list-items" id="list-iex"></div>
+                <input class="field list-input" id="in-iex" data-list="iex" placeholder="192.168.0.0/16 и Enter" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card x-hide">
+            <div class="card-head">
+              <h2>Служба и драйвер</h2>
+              <div class="spacer"></div>
+              <span class="chip mute">для диагностики</span>
+            </div>
+            <div class="kv"><span class="k">Служба</span><span class="v">zapret2 · обёртка SvcHost.exe</span></div>
+            <div class="kv"><span class="k">Бинарник</span><span class="v">C:\unblock\binaries\winws2.exe</span></div>
+            <div class="kv"><span class="k">Драйвер</span><span class="v">WinDivert64.sys · установлен</span></div>
+            <div class="kv"><span class="k">Последний отчёт о сбое</span><span class="v">нет</span></div>
+          </div>
+          </div>
+
+          <div class="card x-hide">
+            <div class="card-head">
+              <h2>Лестница стратегий</h2>
+                <div class="spacer"></div>
+                <span class="chip mute">сортировка: вес, затем скорость</span>
+              </div>
+              <div class="ladder" id="ladder"></div>
+            </div>
+            <div class="card x-hide">
+              <div class="card-head">
+                <h2>Живой лог</h2>
+                <span class="chip mute" title="Пометка концепта: в приложении сюда идёт только поток движка zapret и его помощника">только zapret + zapret_helper</span>
+                <div class="spacer"></div>
+                <button class="btn ghost" id="log-clear" style="padding: 7px 11px;">Очистить</button>
+              </div>
+              <!-- CONCEPT: лог на этой вкладке фильтруется по источнику — только движок zapret и его помощник
+                   zapret_helper (включая объединённый STDERR службы SvcHost). Строки DNS-прокси, Telegram-прокси,
+                   обновлений и прочего приложения сюда не попадают. Реализация — в app: подписка на канал движка
+                   и фильтр по источнику, а не общий лог приложения. Здесь это только пометка. -->
+              <div class="console" id="console"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= UNBLOCK / VERDICTS ================= -->
+        <section class="view" id="view-unblock">
+          <div class="view-head">
+            <div>
+              <h1>Вердикты хостов</h1>
+              <p>Что помощник и Lua думают о каждом хосте. Отсюда видно, работает ли выбранная сборка ещё до того, как вы это заметите по видео.</p>
+            </div>
+            <div class="spacer"></div>
+            <input class="field x-hide" id="host-filter" placeholder="Фильтр по хосту…" style="max-width: 260px;" />
+            <button class="btn">Отправить отчёт</button>
+          </div>
+
+          <div class="s-only s-verdicts">
+            <div class="s-card ok"><div class="s-num">248</div><div class="s-lbl">работают</div></div>
+            <div class="s-card"><div class="s-num">6</div><div class="s-lbl">проверяются</div></div>
+            <div class="s-card bad"><div class="s-num">7</div><div class="s-lbl">не работают</div></div>
+          </div>
+          <p class="s-only s-note">Обход проверяет хосты сам. «Не работают» — 4 ошибки пробы и 3 хоста, где не нашлось рабочей стратегии; остальные шесть ещё на проверке.</p>
+          <button class="btn ghost s-only reveal" style="margin-bottom: 16px;">Подробности и категории</button>
+
+          <div class="note x-hide" style="margin-bottom: 16px;">
+            <div class="ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 16.5v.5"/><path d="M10.3 3.9 2.6 17.2A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+            </div>
+            <p>Вердикт этой попытки: <b>конфиг strategy_super_c держит 248 из 261 хоста</b>. Мёртвых 7 (2.7%) — 4 ошибки и 3 исчерпаны, ещё 6 в проверке. Порог автоподбора (мёртвых ≤10%) пройден, менять конфиг не нужно.</p>
+          </div>
+
+          <div class="card x-hide" style="margin-bottom: 16px; padding: 14px 18px;">
+            <div class="share-bar">
+              <i style="width: 95%; background: linear-gradient(90deg, var(--ok), var(--accent-2));"></i>
+              <i style="width: 2.3%; background: var(--accent-2);"></i>
+              <i style="width: 1.5%; background: var(--warn);"></i>
+              <i style="width: 1.2%; background: var(--bad);"></i>
+            </div>
+            <div class="share-legend">
+              <span><b>95%</b> валидные · 248</span>
+              <span><b>6</b> в проверке</span>
+              <span><b>4</b> ошибки</span>
+              <span><b>3</b> исчерпаны</span>
+            </div>
+          </div>
+
+          <div class="board x-hide">
+            <div class="col">
+              <h3><span class="dot" style="background: var(--ok)"></span> Валидные <span class="n" id="n-valid">248</span></h3>
+              <div class="chips" id="col-valid"></div>
+            </div>
+            <div class="col">
+              <h3><span class="dot" style="background: var(--accent-2)"></span> В проверке <span class="n" id="n-check">6</span></h3>
+              <div class="chips" id="col-check"></div>
+            </div>
+            <div class="col">
+              <h3><span class="dot" style="background: var(--warn)"></span> Ошибки <span class="n" id="n-err">4</span></h3>
+              <div class="chips" id="col-err"></div>
+            </div>
+            <div class="col">
+              <h3><span class="dot" style="background: var(--bad)"></span> Исчерпаны <span class="n" id="n-ex">3</span></h3>
+              <div class="chips" id="col-ex"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= DNS ================= -->
+        <section class="view" id="view-dns">
+          <div class="view-head">
+            <div>
+              <h1>DNS-прокси</h1>
+              <p>Отдельная служба <code>unblock_dns</code>, живёт с закрытым окном. Отдаёт честные DNS-ответы: региональные блокировки и подмена DNS провайдером — её работа, а не zapret.</p>
+            </div>
+            <div class="spacer"></div>
+            <span class="pill" id="dns-state"><span class="dot"></span> выключен</span>
+            <button class="btn primary" id="btn-dns">Включить DNS</button>
+          </div>
+
+          <div class="grid two" style="margin-bottom: 16px;">
+            <div class="card">
+              <div class="card-head"><h2>DNS-серверы</h2><div class="spacer"></div><span class="chip mute">первый — основной, остальные запасные</span></div>
+              <div class="dns-list" id="dns-list"></div>
+              <div class="add-row">
+                <input class="field" id="dns-add" placeholder="https://dns.example/dns-query · tls://dns.example · 1.2.3.4" />
+                <button class="btn" id="btn-dns-add">Добавить</button>
+              </div>
+              <p class="hintline" style="margin-top: 12px;">Список редактируется целиком: свои серверы заменяют пресеты. Порядок и есть приоритет — первый резолвер основной.</p>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 16px;">
+              <div class="card">
+                <h2>Общий bootstrap</h2>
+                <p class="sub">Обычный DNS, которым резолвятся имена самих DoH/DoT-серверов. Меняется, если провайдер режет дефолтные адреса.</p>
+                <input class="field" id="dns-bootstrap" value="1.1.1.1, 8.8.8.8, 9.9.9.9, 77.88.8.8" />
+                <div class="kv" style="margin-top: 12px;"><span class="k">Таймаут запроса</span><span class="v">5 с</span></div>
+                <button class="btn ghost wide" style="margin-top: 12px;">Сбросить к настройкам по умолчанию</button>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><h2>Состояние службы</h2><div class="spacer"></div></div>
+                <div class="kv"><span class="k">Запросов</span><span class="v" id="dns-q">0</span></div>
+                <div class="kv"><span class="k">Из кэша</span><span class="v" id="dns-cache">0</span></div>
+                <div class="kv"><span class="k">Ошибок</span><span class="v" id="dns-err">0</span></div>
+                <div class="kv"><span class="k">Адаптеры</span><span class="v" id="dns-adapters">системные</span></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head"><h2>Проверка сервера</h2></div>
+                <div class="add-row" style="margin-top: 0;">
+                  <input class="field" id="dns-test" placeholder="https://dns.example/dns-query" />
+                  <button class="btn" id="btn-dns-test">Проверить</button>
+                </div>
+                <p class="hintline" style="margin-top: 10px;" id="dns-test-result">Проверка гоняет по серверу реальный запрос и показывает ответ или ошибку.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="note">
+            <div class="ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+            </div>
+            <p>DNS стоит держать включённым и сам по себе: резолверы вроде <b>GeoHide</b> отдают адреса нужного региона — так открываются и Proton, и Twitch, под которые zapret-списков нет. Под VPN служба встаёт на паузу и возвращает адаптеры системе, это видно в статусе.</p>
+          </div>
+        </section>
+
+        <!-- ================= TELEGRAM ================= -->
+        <section class="view" id="view-tg">
+          <div class="view-head">
+            <div>
+              <h1>Прокси для Telegram</h1>
+              <p>Локальный WS-прокси для десктопного Telegram: поднимается службой, работает с закрытым окном и отдаёт готовую ссылку для подключения.</p>
+            </div>
+          </div>
+          <div class="grid two" style="align-items: start;">
+            <div class="card">
+              <div class="card-head"><h2>Прокси</h2><div class="spacer"></div><span class="pill" id="tg-state"><span class="dot"></span> отключён</span></div>
+              <p class="meta" style="margin: 0 0 12px;">Локальный прокси для десктопного Telegram, когда провайдер режет его подключения. Работает службой с закрытым окном.</p>
+              <div class="cfg-actions">
+                <button class="btn primary" id="btn-tg-toggle">Включить прокси</button>
+                <button class="btn ghost" id="btn-tg-open">Открыть прокси в Telegram</button>
+                <button class="btn ghost" id="btn-tg-copy">Скопировать ссылку</button>
+              </div>
+              <label class="fld" style="margin-top: 12px;">
+                <span class="fk">Ссылка для Telegram</span>
+                <input class="field" id="tg-link" readonly value="tg://proxy?server=127.0.0.1&amp;port=9101&amp;secret=dd92bc05d4dc4f4bef9cb4b7bf5628c5" />
+              </label>
+              <div class="meta" style="margin-top: 10px;">Ссылку можно вставить в «Избранное» Telegram и нажать. Секрет берётся из <code>configs/tg_proxy.config</code> и здесь не правится.</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Настройки</h2><div class="spacer"></div><span class="chip mute">применение перезапускает службу</span></div>
+              <div class="cfg-grid">
+                <label class="fld"><span class="fk">Хост <small>умолчание 127.0.0.1</small></span><input class="field" id="tg-host" value="127.0.0.1" /></label>
+                <label class="fld"><span class="fk">Порт <small>умолчание 9101</small></span><input class="field" id="tg-port" value="9101" /></label>
+              </div>
+              <div class="cfg-grid" style="margin-top: 10px;">
+                <label class="fld"><span class="fk">DC IP 1</span><input class="field" id="tg-dc1" value="149.154.175.50" /></label>
+                <label class="fld"><span class="fk">DC IP 2</span><input class="field" id="tg-dc2" value="91.105.192.100" /></label>
+                <label class="fld"><span class="fk">DC IP 3</span><input class="field" id="tg-dc3" value="149.154.175.100" /></label>
+                <label class="fld"><span class="fk">DC IP 4</span><input class="field" id="tg-dc4" value="149.154.167.91" /></label>
+              </div>
+              <div class="cfg-actions" style="margin-top: 14px;">
+                <button class="btn" id="btn-tg-apply">Применить настройки</button>
+                <button class="btn ghost" id="btn-tg-reset">Сбросить к дефолтам</button>
+              </div>
+              <div class="meta" style="margin-top: 10px;">Применение останавливает службу, сохраняет значения и запускает её снова. Сброс не трогает переключатель: служба перезапускается, только если уже работала.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= TUTORIAL ================= -->
+        <section class="view" id="view-tutorial">
+          <div class="view-head">
+            <div><h1>Быстрый старт</h1><p>Четыре шага, чтобы поднять обход и не читать доки целиком.</p></div>
+          </div>
+          <div class="card">
+            <div class="steps-timeline">
+              <div class="tl"><div class="num">1</div><div class="txt"><h3>Отметьте службы</h3><p>На вкладке Zapret включите то, чем пользуетесь: YouTube, Discord, Instagram и так далее. Списки хостов подтянутся сами.</p></div></div>
+              <div class="tl"><div class="num">2</div><div class="txt"><h3>Запустите движок</h3><p>Одна кнопка — служба встанет и продолжит работать с закрытым окном. Статус виден в шапке.</p></div></div>
+              <div class="tl"><div class="num">3</div><div class="txt"><h3>Включите DNS</h3><p>Он закрывает региональные блокировки и подмену DNS. Держите его включённым, даже если zapret уже справляется.</p></div></div>
+              <div class="tl"><div class="num">4</div><div class="txt"><h3>Не помогло — автоподбор</h3><p>Он переберёт конфиги и остановится на том, где мёртвых хостов меньше 10%. Если служба не поднялась — честно скажет, а не будет крутиться.</p></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= ABOUT ================= -->
+        <section class="view" id="view-about">
+          <div class="view-head">
+            <div><h1>О программе</h1><p>Концепт оформления, не боевое окно. Данные на экране вымышленные.</p></div>
+          </div>
+          <div class="about-grid">
+            <div class="card">
+              <h2>Unblock</h2>
+              <p class="sub">Обход блокировок для YouTube и Discord через zapret, плюс DNS-прокси для региональных ограничений.</p>
+              <div class="kv"><span class="k">Версия</span><span class="v">1.11.0 (концепт)</span></div>
+              <div class="kv"><span class="k">Движки</span><span class="v">zapret1 / zapret2 + WinDivert</span></div>
+              <div class="kv"><span class="k">Интерфейс</span><span class="v">saucer + WebView2 (HTML/CSS/JS)</span></div>
+              <div class="link-row" style="margin-top: 14px;">
+                <a class="btn" href="https://github.com/MagilaWEB/unblock-youtube-discord">GitHub</a>
+                <a class="btn ghost" href="#tutorial">Обучение</a>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Что здесь нового</h2>
+              <div class="kv"><span class="k">Рейл вместо табов</span><span class="v">навигация всегда на виду</span></div>
+              <div class="kv"><span class="k">Живая телеметрия</span><span class="v">скорость, отклик, время работы</span></div>
+              <div class="kv"><span class="k">Лестница стратегий</span><span class="v">вес и скорость рядом</span></div>
+              <div class="kv"><span class="k">Вердикты хостов</span><span class="v">живые, на проверке, мёртвые</span></div>
+              <div class="kv"><span class="k">DNS как первый класс</span><span class="v">свой экран и приоритеты</span></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="concept-badge">концепт · демо-данные</div>
+
+  <script>
+    /* ---------- navigation ---------- */
+    const views = document.querySelectorAll('.view');
+    document.getElementById('nav').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item');
+      if (!btn) return;
+      document.querySelectorAll('.nav-item').forEach((n) => n.classList.remove('active'));
+      btn.classList.add('active');
+      const name = btn.dataset.view;
+      views.forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+    });
+
+    /* ---------- режимы «Просто / Экспертно» ---------- */
+    const modeToggle = document.getElementById('mode-toggle');
+    const reveals = [...document.querySelectorAll('.reveal')];
+    let sparkReady = false;
+    reveals.forEach((b) => { b.dataset.label = b.textContent; });
+
+    function setMode(mode) {
+      document.body.dataset.mode = mode;
+      modeToggle.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+      document.querySelectorAll('.view.show-x').forEach((v) => v.classList.remove('show-x'));
+      reveals.forEach((b) => { b.textContent = b.dataset.label; });
+      if (sparkReady) drawSpark();
+      packMasonry();
+    }
+
+    modeToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (btn) setMode(btn.dataset.mode);
+    });
+
+    reveals.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const view = btn.closest('.view');
+        const open = view.classList.toggle('show-x');
+        btn.textContent = open ? 'Скрыть подробности' : btn.dataset.label;
+        if (open) drawSpark();
+        packMasonry();
+      });
+    });
+
+    setMode(document.body.dataset.mode || 'simple');
+
+    /* ---------- masonry: короткие карточки не оставляют дыр ---------- */
+    function packMasonry() {
+      const box = document.getElementById('expert-masonry');
+      if (!box) return;
+      const cols = [document.getElementById('mcol-a'), document.getElementById('mcol-b')];
+      const cards = [...box.querySelectorAll('.card')];
+      cards.forEach((card, i) => { if (card.dataset.order === undefined) card.dataset.order = i; });
+      cards.sort((a, b) => Number(a.dataset.order) - Number(b.dataset.order));
+      const heights = [0, 0];
+      let visible = 0;
+      let slot = 0;
+
+      for (const card of cards) {
+        const hidden = getComputedStyle(card).display === 'none';
+        if (hidden) { cols[0].appendChild(card); continue; }
+        visible++;
+        const target = slot < 2 ? slot : (heights[0] <= heights[1] ? 0 : 1);
+        slot = Math.min(slot + 1, 2);
+        cols[target].appendChild(card);
+        heights[target] += card.offsetHeight + 16;
+      }
+
+      box.classList.toggle('single', visible < 2);
+    }
+
+    packMasonry();
+    window.addEventListener('resize', packMasonry);
+
+    /* ---------- theme: тёмная, без переключателя ---------- */
+    const root = document.documentElement;
+
+    /* ---------- rail: раскрывается наведением, отдельной кнопки нет ---------- */
+    const rail = document.querySelector('.rail');
+    rail.addEventListener('transitionend', drawSpark);
+
+    /* ---------- helpers ---------- */
+    const rnd = (min, max) => Math.random() * (max - min) + min;
+
+    const orb = document.querySelector('.orb');
+
+    // The ring is tweened in its own loop: a new target slides the fill
+    // smoothly instead of snapping the conic gradient.
+    let effShown = 95;
+    let effTarget = 95;
+
+    function effApply(value) {
+      orb.style.setProperty('--pct', value.toFixed(2));
+      document.getElementById('orb-pct').textContent = Math.round(value) + '%';
+      orb.classList.toggle('band-warn', value < 90 && value >= 75);
+      orb.classList.toggle('band-bad', value < 75);
+    }
+    effApply(effShown);
+
+    (function effLoop() {
+      if (Math.abs(effShown - effTarget) > 0.05) {
+        effShown += (effTarget - effShown) * 0.06;
+        if (Math.abs(effShown - effTarget) < 0.05) effShown = effTarget;
+        effApply(effShown);
+      }
+      requestAnimationFrame(effLoop);
+    })();
+
+    function fmtUptime(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    /* ---------- sparkline: загрузка/отдача, оси и текущие значения ---------- */
+    const spark = document.getElementById('spark');
+    const ctx = spark.getContext('2d');
+    const points = new Array(90).fill(0).map(() => rnd(0.25, 0.9));
+    const upPoints = new Array(points.length).fill(0).map(() => rnd(0.03, 0.12));
+    const yMax = 30; // верхняя граница оси Y, Мбит/с
+    let downRate = points[points.length - 1] * yMax;
+    let upRate = upPoints[upPoints.length - 1] * yMax;
+
+    // 1-2-1 kernel: the curve stays calm without hiding real dips.
+    const smoothOf = (arr) => arr.map((v, i, a) => (a[Math.max(0, i - 1)] + 2 * v + a[Math.min(a.length - 1, i + 1)]) / 4);
+
+    function drawSpark() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = spark.clientWidth, h = spark.clientHeight;
+      spark.width = w * dpr;
+      spark.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 42, padR = 64, padT = 24, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const yOf = (v) => padT + (1 - v) * plotH;
+      const xOf = (i) => padL + (i / (points.length - 1)) * plotW;
+      const axis = 'rgba(160,180,220,0.55)';
+
+      // Сетка и подписи оси Y: 0/10/20/30 Мбит/с.
+      ctx.font = '10px "Segoe UI", system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = axis;
+      ctx.fillText('Мбит/с', 6, 9);
+      ctx.textAlign = 'right';
+      for (const t of [0, 1 / 3, 2 / 3, 1]) {
+        const y = yOf(t);
+        ctx.strokeStyle = t === 0 ? 'rgba(160,180,220,0.26)' : 'rgba(160,180,220,0.09)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillStyle = axis;
+        ctx.fillText(String(Math.round(t * yMax)), padL - 6, y);
+      }
+
+      // Подписи оси X: сколько секунд назад (окно 90 с).
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      const span = points.length - 1;
+      const windowSec = 90;
+      const ticks = [[0, `-${windowSec} с`], [Math.round(span / 2), `-${windowSec / 2} с`], [span, 'сейчас']];
+      for (const [i, label] of ticks) {
+        ctx.fillStyle = i === span ? 'rgba(160,180,220,0.85)' : axis;
+        ctx.fillText(label, xOf(i), h - 7);
+      }
+
+      const trace = (arr) => {
+        const pts = smoothOf(arr).map((v, i) => ({ x: xOf(i), y: yOf(v) }));
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const xc = (pts[i].x + pts[i + 1].x) / 2;
+          const yc = (pts[i].y + pts[i + 1].y) / 2;
+          ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+        }
+        const last = pts[pts.length - 1];
+        ctx.quadraticCurveTo(last.x, last.y, last.x, last.y);
+        return last;
+      };
+
+      // Загрузка: синяя линия с заливкой.
+      const lastDown = trace(points);
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      grad.addColorStop(0, 'rgba(34,211,238,0.22)');
+      grad.addColorStop(1, 'rgba(79,125,255,0)');
+      ctx.lineTo(lastDown.x, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Отдача: фиолетовый пунктир поверх.
+      const lastUp = trace(upPoints);
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#a78bfa';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      trace(points);
+      ctx.strokeStyle = '#4f7dff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Текущие значения справа у концов линий.
+      const now = (pt, color, value) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = '600 11px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(value.toFixed(1), pt.x + 8, pt.y);
+        ctx.font = '10px "Segoe UI", system-ui, sans-serif';
+      };
+      now(lastDown, '#7ea2ff', downRate);
+      now(lastUp, '#c4b5fd', upRate);
+    }
+
+    /* ---------- live tick ---------- */
+    sparkReady = true;
+    let upSec = 41 * 60 + 12;
+    setInterval(() => {
+      points.shift();
+      points.push(Math.max(0.12, Math.min(0.98, points[points.length - 1] + rnd(-0.09, 0.09))));
+      upPoints.shift();
+      upPoints.push(Math.max(0.01, Math.min(0.18, upPoints[upPoints.length - 1] + rnd(-0.015, 0.015))));
+      downRate = points[points.length - 1] * yMax;
+      upRate = upPoints[upPoints.length - 1] * yMax;
+      document.getElementById('rate-down').textContent = downRate.toFixed(1);
+      document.getElementById('rate-up').textContent = upRate.toFixed(1);
+      document.getElementById('ping').textContent = Math.round(rnd(12, 34));
+      upSec += 1;
+      document.getElementById('uptime').textContent = fmtUptime(upSec);
+
+      // Effectiveness of the running config: share of live hosts, with a
+      // little jitter. The ring tween above animates the fill to this target.
+      effTarget = Math.max(0, Math.min(100, 95 + rnd(-2.5, 1.5)));
+
+      drawSpark();
+    }, 1400);
+
+    window.addEventListener('resize', drawSpark);
+
+    /* ---------- services ---------- */
+    const serviceIcons = {
+      youtube: '<path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.2V8.8l5.3 3.2Z"/>',
+      discord: '<path d="M8.5 9.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/><path d="M8 5.5c2-.5 6-.5 8 0l1.6 10.2a11 11 0 0 1-2.9 1l-.7-1.4a8 8 0 0 0-3.9 0l-.7 1.4a11 11 0 0 1-2.9-1L8 5.5Z"/>',
+      cloudflare: '<path d="M4 15.5h13a3 3 0 0 0 .4-6A5 5 0 0 0 8 8.6 4 4 0 0 0 4 15.5Z"/>',
+      instagram: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.9"/>',
+      facebook: '<path d="M14 8h2V5h-2a4 4 0 0 0-4 4v2H8v3h2v7h3v-7h2.4l.6-3H13V9a1 1 0 0 1 1-1Z"/>',
+      x: '<path d="m4 4 7.2 9.3L4.4 20h2.3l5.6-5.5L16.9 20H20l-7.4-9.6L19.4 4h-2.3l-5 4.9L8.1 4H4Z"/>',
+      torrent: '<path d="M12 3v13M12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="m7 9 5-6 5 6"/>',
+      games: '<path d="M7 10h4M9 8v4M15.5 9.5h.01M17.5 12h.01"/><rect x="2.5" y="6" width="19" height="12" rx="4"/>',
+      torproject: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>',
+      speedtest: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4.5-6"/>',
+      amazon: '<path d="M4 8h13l-1.4 7.2a2 2 0 0 1-2 1.6H8a2 2 0 0 1-2-1.6L4 8Z"/><path d="M9 8V6a2 2 0 0 1 4 0v2"/>',
+      tld: '<path d="M4 6h16M4 12h10M4 18h16"/><circle cx="17" cy="12" r="2"/>',
+      telegram: '<path d="m21 4-3 16-6-5-3 3v-5L21 4Z"/>',
+      signal: '<path d="M12 3a8 8 0 0 0-6.8 12.2L4 21l6-1.2A8 8 0 1 0 12 3Z"/>',
+      roblox: '<rect x="4" y="4" width="16" height="16" rx="4" transform="rotate(12 12 12)"/><rect x="9" y="9" width="6" height="6" rx="1.6" transform="rotate(12 12 12)"/>'
+    };
+
+    const services = [
+      { id: 'youtube', name: 'YouTube', hint: '44 хоста', on: true },
+      { id: 'discord', name: 'Discord', hint: '31 хост', on: true },
+      { id: 'cloudflare', name: 'Cloudflare', hint: '18 хостов', on: true },
+      { id: 'instagram', name: 'Instagram', hint: '16 хостов', on: false },
+      { id: 'facebook', name: 'Facebook', hint: '14 хостов', on: false },
+      { id: 'x', name: 'X (Twitter)', hint: '12 хостов', on: false },
+      { id: 'torrent', name: 'Торрент-трекеры', hint: '27 хостов', on: false },
+      { id: 'games', name: 'Онлайн-игры', hint: '9 322 подсети', on: false },
+      { id: 'torproject', name: 'TorProject', hint: '8 хостов', on: false },
+      { id: 'speedtest', name: 'Speedtest', hint: '6 хостов', on: false },
+      { id: 'amazon', name: 'Amazon', hint: '11 хостов', on: false },
+      { id: 'tld', name: 'TLD-фильтрация', hint: 'целые зоны', on: false },
+      { id: 'telegram', name: 'Telegram', hint: '', locked: true },
+      { id: 'signal', name: 'Signal', hint: '', locked: true },
+      { id: 'roblox', name: 'Roblox', hint: '', locked: true }
+    ];
+
+    const servicesHost = document.getElementById('services');
+    servicesHost.innerHTML = services.map((s) => `
+      <div class="svc ${s.on ? 'on' : ''} ${s.locked ? 'locked' : ''}" data-id="${s.id}">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${serviceIcons[s.id] || ''}</svg></div>
+        <div class="body"><div class="name">${s.name}</div><div class="hint">${s.hint}</div></div>
+        ${s.locked ? '<span class="chip mute">в профиле</span>' : '<div class="switch"></div>'}
+      </div>`).join('');
+
+    function updateSvcCount() {
+      const cards = [...servicesHost.querySelectorAll('.svc:not(.locked)')];
+      const on = cards.filter((c) => c.classList.contains('on')).length;
+      document.getElementById('svc-count').textContent = `${on} из ${cards.length} включены`;
+    }
+    updateSvcCount();
+
+    servicesHost.addEventListener('click', (e) => {
+      const card = e.target.closest('.svc');
+      if (!card || card.classList.contains('locked')) return;
+      card.classList.toggle('on');
+      updateSvcCount();
+      log('INFO', `служба ${card.querySelector('.name').textContent}: ${card.classList.contains('on') ? 'включена' : 'выключена'}`);
+    });
+
+    /* ---------- strategy ladder ---------- */
+    const ladder = [
+      { n: 0, name: 'direct', tag: 'прямое', w: 9.95, v: 0, state: 'ok', note: 'подтверждён на 12 хостах' },
+      { n: 7, name: 'fakedsplit', tag: 'TLS', w: 9.78, v: 513294, state: 'cur', note: 'текущая · подтверждён 6 раз' },
+      { n: 23, name: 'multisplit', tag: 'TLS', w: 7.18, v: 513294, state: 'ok', note: 'серия 3, скорость та же' },
+      { n: 5, name: 'fake:repeats=6', tag: 'TLS', w: 1.63, v: 149408, state: 'ok', note: 'медленнее альтернативы' },
+      { n: 20, name: 'syndata', tag: 'TLS', w: 1.78, v: 0, state: 'warn', note: 'провалил 1 хост' },
+      { n: 2, name: 'disorder', tag: 'TLS', w: 0.82, v: 0, state: 'bad', note: 'штраф: 2 хоста' },
+      { n: 4, name: 'hostfakesplit', tag: 'TLS', w: 0, v: 0, state: 'dead', note: 'ни разу не подтверждался' }
+    ];
+
+    const wMax = Math.max(...ladder.map((r) => r.w)) || 1;
+    document.getElementById('ladder').innerHTML = ladder.map((r) => `
+      <div class="rung ${r.state === 'cur' ? 'current' : ''} ${r.state === 'dead' ? 'dead' : ''}">
+        <div class="no">${r.n}</div>
+        <div>
+          <div class="title">${r.name}
+            <span class="tag ${r.state === 'ok' || r.state === 'cur' ? 'good' : ''} ${r.state === 'bad' ? 'bad' : ''}">${r.tag}</span>
+            ${r.state === 'cur' ? '<span class="tag good">сейчас</span>' : ''}
+          </div>
+          <div class="meta">${r.note}</div>
+        </div>
+        <div class="weight">
+          <div class="track"><i style="width: ${Math.round((r.w / wMax) * 100)}%"></i></div>
+          <div class="val">w=${r.w.toFixed(2)}${r.v ? ' · v=' + Math.round(r.v / 1024) + 'К' : ''}</div>
+        </div>
+      </div>`).join('');
+
+    /* ---------- log console ----------
+       CONCEPT: источник для этой вкладки — только zapret и zapret_helper.
+       В приложении подписка должна быть на канал движка, а не на общий лог. */
+    const consoleHost = document.getElementById('console');
+    const logLines = [
+      [ 'ok', 'auto_strategy: CONFIRMED TCP strategy_7(w=9.78)->finland14130.discord.media:61158' ],
+      [ 'info', 'auto_strategy: SILENCE TCP strategy_23(w=7.18 v=513294)->rr3---sn-8ph2xajvh-p5gl.googlevideo.com:443 srv=5675' ],
+      [ 'ok', 'auto_strategy: CONFIRMED UDP strategy_1(w=3.68)->35.217.23.62:58555' ],
+      [ 'warn', 'auto_strategy: FAIL UDP strategy_1(w=0.99)->35.217.23.62:50002 out=4 in=1' ],
+      [ 'dim', 'helper:voice check finland14130.discord.media' ],
+      [ 'info', 'helper:ok finland14130.discord.media http=101' ],
+      [ 'bad', 'helper:fail discord.media curl=35' ],
+      [ 'ok', 'auto_strategy: CONFIRMED TCP strategy_7(w=9.91)->kws2.sadnews.co.uk:51143' ]
+    ];
+    let logIdx = 0;
+
+    function log(level, text) {
+      const ts = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+      const ln = document.createElement('div');
+      ln.className = 'ln';
+      ln.innerHTML = `<span class="ts">${ts}</span> <span class="lv-${level}">${level.toUpperCase()}</span> ${text}`;
+      consoleHost.appendChild(ln);
+      while (consoleHost.children.length > 200) consoleHost.removeChild(consoleHost.firstChild);
+      consoleHost.scrollTop = consoleHost.scrollHeight;
+    }
+
+    setInterval(() => {
+      const [lv, text] = logLines[logIdx++ % logLines.length];
+      log(lv, text);
+    }, 1900);
+
+    logLines.slice(0, 4).forEach(([lv, text]) => log(lv, text));
+
+    document.getElementById('log-clear').addEventListener('click', () => { consoleHost.innerHTML = ''; });
+
+    /* ---------- autopick: два динамических этапа и отмена ---------- */
+    const apPlans = [
+      { version: '1.6.2', config: 'strategy_super_c', dead: 0.16 },
+      { version: '1.6.2', config: 'strategy_super_d', dead: 0.05 }
+    ];
+    const ap = { expected: 261, timer: 0, running: false, attempt: 0, plan: null, valid: 0, checking: 0, errors: 0, exhausted: 0 };
+    const apEl = (id) => document.getElementById(id);
+
+    function apPaintCounters() {
+      apEl('ap-counters').textContent = `валид ${ap.valid} · проверка ${ap.checking} · ошибки ${ap.errors} · исчерпано ${ap.exhausted}`;
+    }
+
+    function apReset() {
+      ap.valid = 0; ap.checking = 0; ap.errors = 0; ap.exhausted = 0;
+      apEl('ap-fill').style.width = '0%';
+      apPaintCounters();
+    }
+
+    function apStop(verdict, cls, status, chip) {
+      clearInterval(ap.timer);
+      ap.timer = 0;
+      ap.running = false;
+      apEl('btn-pick').disabled = false;
+      apEl('btn-pick-cancel').hidden = true;
+      apEl('ap-step-1').className = 'step ' + (cls === 'ok' ? 'done' : 'wait');
+      apEl('ap-step-2').className = 'step ' + (cls === 'ok' ? 'done' : 'wait');
+      apEl('ap-verdict').className = 'meta' + (cls ? ' ' + cls : '');
+      apEl('ap-verdict').textContent = verdict;
+      apEl('pick-status').textContent = status;
+      apEl('pick-status').className = 'chip ' + (chip || 'mute');
+    }
+
+    function apTick() {
+      const plan = ap.plan;
+      const target = Math.round((1 - plan.dead) * ap.expected);
+      const dead = Math.max(1, Math.round(plan.dead * ap.expected));
+
+      if (ap.valid < target) ap.valid = Math.min(target, ap.valid + 34);
+      const deadNow = Math.min(dead, ap.errors + ap.exhausted + 6);
+      ap.exhausted = Math.min(deadNow, ap.exhausted + 3);
+      ap.errors = Math.max(1, deadNow - ap.exhausted);
+      ap.checking = Math.max(0, ap.expected - ap.valid - ap.errors - ap.exhausted);
+      apPaintCounters();
+      apEl('ap-fill').style.width = Math.min(100, Math.round((ap.valid + ap.errors + ap.exhausted) / ap.expected * 100)) + '%';
+
+      const terminal = ap.valid + ap.errors + ap.exhausted;
+      const deadShare = (ap.errors + ap.exhausted) / ap.expected;
+
+      if (deadShare > 0.1 && terminal > ap.expected * 0.35) {
+        clearInterval(ap.timer);
+        ap.timer = 0;
+        apEl('ap-step-2').className = 'step wait';
+        apEl('ap-verdict').className = 'meta bad';
+        apEl('ap-verdict').textContent = `мёртвых ${ap.errors + ap.exhausted} из ${ap.expected} (${Math.round(deadShare * 100)}%) — выше порога, конфиг отложен`;
+        setTimeout(apNextPlan, 900);
+        return;
+      }
+
+      if (terminal >= ap.expected) {
+        clearInterval(ap.timer);
+        ap.timer = 0;
+        apStop(`держится ${ap.valid} из ${ap.expected}, мёртвых ${ap.errors + ap.exhausted} (${Math.round(deadShare * 100)}%) — конфиг зафиксирован`, 'ok', 'готово', 'ok');
+      }
+    }
+
+    function apNextPlan() {
+      if (!ap.running) return;
+      if (ap.attempt >= apPlans.length) {
+        apStop('все конфиги перебраны, ни один не уложился в порог', 'bad', 'без результата', 'warn');
+        return;
+      }
+      ap.plan = apPlans[ap.attempt++];
+      apReset();
+      apEl('ap-config').textContent = `${ap.plan.config} · набор ${ap.plan.version}`;
+      apEl('ap-step-1').className = 'step run';
+      apEl('ap-step-2').className = 'step run';
+      apEl('ap-verdict').className = 'meta';
+      apEl('ap-verdict').textContent = `попытка ${ap.attempt} из ${apPlans.length} — служба перезапущена, идёт пассивная проба`;
+      apEl('pick-status').textContent = `конфиг ${ap.attempt}/${apPlans.length}`;
+      apEl('pick-status').className = 'chip warn';
+      ap.timer = setInterval(apTick, 140);
+    }
+
+    apEl('btn-pick').addEventListener('click', () => {
+      if (ap.running) return;
+      if (ap.expected === 0) {
+        apEl('ap-verdict').className = 'meta bad';
+        apEl('ap-verdict').textContent = 'не выбрано ни одной службы — перебор конфигов не запускается';
+        return;
+      }
+      ap.running = true;
+      ap.attempt = 0;
+      apEl('btn-pick').disabled = true;
+      apEl('btn-pick-cancel').hidden = false;
+      apNextPlan();
+    });
+
+    apEl('btn-pick-cancel').addEventListener('click', () => {
+      apStop('прогон отменён, служба остановлена', 'bad', 'отменено', 'mute');
+    });
+
+    /* ---------- verdict board ---------- */
+    // Тоталы — число хостов, чипы — примеры: 248 валидных в колонку не влезут.
+    const verdictCols = {
+      valid: {
+        total: 248,
+        cls: 'ok',
+        reason: 'VALID · стратегия подтверждена',
+        hosts: ['finland14130.discord.media', 'kws2.sadnews.co.uk', 'rr6---sn-8ph2xajvh.googlevideo.com', 'i.ytimg.com', 'cdn.discordapp.com', 'yt3.ggpht.com', 'api.telegram.org', 'scontent.fhel3-1.fna.fbcdn.net', 'instagram.frix1-3.fna.fbcdn.net', 'gateway.discord.gg', 'manifest.googlevideo.com', 'www.youtube.com']
+      },
+      check: {
+        total: 6,
+        cls: '',
+        reason: 'в проверке · судья ещё не вынес вердикт',
+        hosts: ['rr1---sn-8ph2xajvh.googlevideo.com', 'rr5---sn-8ph2xajvh.googlevideo.com', 'www.instagram.com', 'speedtest.net']
+      },
+      err: {
+        total: 4,
+        cls: 'warn',
+        reason: 'ERR · проба не прошла',
+        hosts: ['studio.youtube.com', 'rr4---sn-u14g55-cp.googlevideo.com', 'x.com', 'www.facebook.com']
+      },
+      ex: {
+        total: 3,
+        cls: 'bad',
+        reason: 'EXHAUSTED · все стратегии плана провалились',
+        hosts: ['rr3---sn-aj4g55-52.googlevideo.com', 'cloudflarestatus.com', 'rr2---sn-u14g55-cp.googlevideo.com']
+      }
+    };
+
+    const renderVerdicts = (filter = '') => {
+      const q = filter.trim().toLowerCase();
+      for (const [key, col] of Object.entries(verdictCols)) {
+        const shown = col.hosts.filter((h) => h.toLowerCase().includes(q));
+        document.getElementById('col-' + key).innerHTML = shown.length
+          ? shown.map((h) => `<span class="chip ${col.cls}" title="${h} — ${col.reason}">${h}</span>`).join('')
+          : '<span class="chip mute">ничего не найдено</span>';
+        document.getElementById('n-' + key).textContent = q ? shown.length + ' из ' + col.total : col.total;
+      }
+    };
+    renderVerdicts();
+    document.getElementById('host-filter').addEventListener('input', (e) => renderVerdicts(e.target.value));
+
+    /* ---------- custom lists ---------- */
+    const customLists = {
+      hosts: ['pypi.org', 'github.com'],
+      ipset: ['1.2.3.0/24'],
+      dex: ['bank.ru', 'gosuslugi.ru'],
+      iex: ['192.168.0.0/16']
+    };
+    const listCount = { hosts: 'n-hosts', ipset: 'n-ipset', dex: 'n-dex', iex: 'n-iex' };
+    const listBox = { hosts: 'list-hosts', ipset: 'list-ipset', dex: 'list-dex', iex: 'list-iex' };
+
+    function renderLists() {
+      for (const key of Object.keys(customLists)) {
+        const box = document.getElementById(listBox[key]);
+        box.innerHTML = customLists[key].map((item) =>
+          `<span class="chip">${item}<b class="x" data-list="${key}" data-item="${item}">×</b></span>`).join('');
+        document.getElementById(listCount[key]).textContent = customLists[key].length;
+      }
+    }
+    renderLists();
+
+    document.querySelectorAll('.list-input').forEach((input) => {
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const value = input.value.trim();
+        if (!value) return;
+        customLists[input.dataset.list].push(value);
+        input.value = '';
+        renderLists();
+      });
+    });
+
+    document.querySelector('.lists-grid').addEventListener('click', (e) => {
+      const x = e.target.closest('.x');
+      if (!x) return;
+      const list = customLists[x.dataset.list];
+      const i = list.indexOf(x.dataset.item);
+      if (i >= 0) list.splice(i, 1);
+      renderLists();
+    });
+
+    /* ---------- dns ---------- */
+    const upstreamType = (addr) => addr.startsWith('https://') ? 'DoH' : (addr.startsWith('tls://') ? 'DoT' : 'IP');
+
+    let upstreams = [
+      'https://geohide.ru/dns-query',
+      'https://eu.geohide.ru/dns-query',
+      'https://us.geohide.ru/dns-query',
+      'https://dns.dns-ai.ru/dns-query',
+      'https://dns.zapret.moe/dns-query'
+    ];
+
+    function renderUpstreams() {
+      document.getElementById('dns-list').innerHTML = upstreams.map((addr, i) => `
+        <div class="dns-row ${i === 0 ? 'primary' : ''}">
+          <div class="drag" title="Перетащите, чтобы изменить приоритет">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></svg>
+          </div>
+          <div>
+            <div class="host">${addr}</div>
+            <div class="type">${upstreamType(addr)}${i === 0 ? ' · основной' : ''}</div>
+          </div>
+          <span class="chip mute">#${i + 1}</span>
+          <button class="icon-btn" data-remove="${i}" title="Удалить">×</button>
+        </div>`).join('');
+    }
+    renderUpstreams();
+
+    document.getElementById('dns-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-remove]');
+      if (!btn) return;
+      const [removed] = upstreams.splice(Number(btn.dataset.remove), 1);
+      renderUpstreams();
+      log('warn', `dns: сервер ${removed} убран из списка, изменения применены`);
+    });
+
+    document.getElementById('btn-dns-add').addEventListener('click', () => {
+      const input = document.getElementById('dns-add');
+      const addr = input.value.trim();
+      if (!/^(https:\/\/|tls:\/\/)/.test(addr) && !/^[0-9a-fA-F:.]+$/.test(addr)) {
+        input.focus();
+        return;
+      }
+      upstreams.push(addr);
+      input.value = '';
+      renderUpstreams();
+      log('info', `dns: добавлен сервер ${addr}`);
+    });
+
+    let dnsOn = false;
+    let vpnOn = false;
+    const dnsState = document.getElementById('dns-state');
+    const dnsPill = document.getElementById('pill-dns');
+    const enginePill = document.getElementById('pill-engine');
+    const dnsCounters = { q: 0, cache: 0, err: 0 };
+
+    function paintHero() {
+      const orbEl = document.querySelector('.orb');
+      const orbState = document.getElementById('orb-state');
+
+      const engine = document.getElementById('s-engine-txt');
+      const helper = document.getElementById('s-helper-txt');
+      const dns = document.getElementById('s-dns-txt');
+
+      if (vpnOn) {
+        document.getElementById('s-engine').className = 's-row warn';
+        engine.innerHTML = '<div class="s-t">Обход на паузе</div><div class="s-d">Активен VPN-туннель: движки остановлены, трафик идёт мимо обхода. Вернутся сами, когда туннель уйдёт.</div>';
+        document.getElementById('s-helper').className = 's-row warn';
+        helper.innerHTML = '<div class="s-t">Помощник ждёт</div><div class="s-d">Пробы и вердикты приостановлены вместе с движками, состояние хостов сохраняется.</div>';
+        orbEl.classList.add('paused');
+        orbState.className = 'state off';
+        orbState.textContent = 'ПАУЗА';
+      } else {
+        document.getElementById('s-engine').className = 's-row ok';
+        engine.innerHTML = '<div class="s-t">Обход работает</div><div class="s-d">Трафик идёт через движок: 248 хостов из 261 подтверждены прямо сейчас.</div>';
+        document.getElementById('s-helper').className = 's-row ok';
+        helper.innerHTML = '<div class="s-t">Помощник на связи</div><div class="s-d">Гоняет пробы и передаёт вердикты по хостам.</div>';
+        orbEl.classList.remove('paused');
+        orbState.className = 'state ok';
+        orbState.textContent = 'РАБОТАЕТ';
+      }
+
+      if (dnsOn && vpnOn) {
+        document.getElementById('s-dns').className = 's-row warn';
+        dns.innerHTML = '<div class="s-t">DNS-прокси работает, но не применяется</div><div class="s-d">Активен VPN-туннель: свой резолвер не подставляется, системный DNS остаётся у провайдера.</div>';
+      } else if (dnsOn) {
+        document.getElementById('s-dns').className = 's-row ok';
+        dns.innerHTML = '<div class="s-t">DNS-прокси работает</div><div class="s-d">Отдаёт честные DNS-ответы и лечит подмену провайдера.</div>';
+      } else {
+        document.getElementById('s-dns').className = 's-row warn';
+        dns.innerHTML = '<div class="s-t">DNS-прокси выключен</div><div class="s-d">Рекомендуем держать включённым: он отдаёт честные DNS-ответы и лечит подмену провайдера.</div>';
+      }
+    }
+
+    function paintEnginePill() {
+      enginePill.className = 'pill ' + (vpnOn ? 'warn' : 'ok');
+      enginePill.innerHTML = vpnOn
+        ? '<span class="dot"></span> Zapret: пауза, активен VPN'
+        : '<span class="dot"></span> Zapret: работает';
+    }
+
+    function paintDnsPill() {
+      dnsPill.className = 'pill' + (dnsOn ? (vpnOn ? ' warn' : ' ok') : '');
+      dnsPill.innerHTML = dnsOn
+        ? (vpnOn ? '<span class="dot"></span> DNS: работает, но не применяется' : '<span class="dot"></span> DNS: работает')
+        : '<span class="dot"></span> DNS: выключен';
+    }
+
+    document.getElementById('btn-dns').addEventListener('click', () => {
+      dnsOn = !dnsOn;
+      dnsState.className = 'pill' + (dnsOn ? ' ok' : '');
+      dnsState.innerHTML = `<span class="dot"></span> ${dnsOn ? 'работает' : 'выключен'}`;
+      paintDnsPill();
+      paintHero();
+      document.getElementById('btn-dns').textContent = dnsOn ? 'Выключить DNS' : 'Включить DNS';
+      document.getElementById('dns-adapters').textContent = dnsOn ? '127.0.0.1 (наш резолвер)' : 'системные';
+      log(dnsOn ? 'ok' : 'warn', `dns: ${dnsOn ? 'служба поднята, адаптеры переключены на локальный резолвер' : 'служба остановлена, адаптеры возвращены системе'}`);
+    });
+
+    setInterval(() => {
+      if (!dnsOn) return;
+      dnsCounters.q += Math.round(rnd(20, 90));
+      dnsCounters.cache += Math.round(rnd(5, 40));
+      if (Math.random() < 0.12) dnsCounters.err += 1;
+      document.getElementById('dns-q').textContent = dnsCounters.q.toLocaleString('ru-RU');
+      document.getElementById('dns-cache').textContent = dnsCounters.cache.toLocaleString('ru-RU');
+      document.getElementById('dns-err').textContent = dnsCounters.err;
+    }, 1500);
+
+    document.getElementById('btn-dns-test').addEventListener('click', () => {
+      const addr = document.getElementById('dns-test').value.trim();
+      const out = document.getElementById('dns-test-result');
+      if (!addr) {
+        out.textContent = 'Введите адрес сервера — пустую строку проверять нечего.';
+        return;
+      }
+      const ms = Math.round(rnd(18, 120));
+      out.textContent = `Ответ от ${addr} (${upstreamType(addr)}): A-запись получена за ${ms} мс.`;
+      log('ok', `dns: проверка ${addr} — ответ за ${ms} мс`);
+    });
+
+    /* ---------- telegram ---------- */
+    const tgDefaults = { host: '127.0.0.1', port: '9101', dc: ['149.154.175.50', '91.105.192.100', '149.154.175.100', '149.154.167.91'] };
+
+    function tgSyncLink() {
+      const host = document.getElementById('tg-host').value.trim() || tgDefaults.host;
+      const port = document.getElementById('tg-port').value.trim() || tgDefaults.port;
+      document.getElementById('tg-link').value = `tg://proxy?server=${host}&port=${port}&secret=dd92bc05d4dc4f4bef9cb4b7bf5628c5`;
+    }
+
+    function tgSetState(on) {
+      const state = document.getElementById('tg-state');
+      state.className = 'pill' + (on ? ' ok' : '');
+      state.innerHTML = `<span class="dot"></span> ${on ? 'прокси Telegram работает' : 'прокси Telegram отключён'}`;
+
+      const pill = document.getElementById('pill-tg');
+      pill.className = 'pill' + (on ? ' ok' : '');
+      pill.innerHTML = `<span class="dot"></span> Telegram: ${on ? 'работает' : 'отключён'}`;
+    }
+
+    document.getElementById('btn-tg-toggle').addEventListener('click', () => {
+      const btn = document.getElementById('btn-tg-toggle');
+      const on = !document.getElementById('tg-state').classList.contains('ok');
+      tgSetState(on);
+      btn.textContent = on ? 'Выключить прокси' : 'Включить прокси';
+      btn.classList.toggle('primary', !on);
+      log(on ? 'ok' : 'info', on ? 'tg: служба поднята, ссылка ждёт в Telegram' : 'tg: служба остановлена');
+    });
+
+    document.getElementById('btn-tg-open').addEventListener('click', () => {
+      log('info', `tg: открываю ${document.getElementById('tg-link').value}`);
+    });
+
+    document.getElementById('btn-tg-copy').addEventListener('click', () => {
+      log('ok', 'tg: ссылка скопирована — вставь в «Избранное» и нажми');
+    });
+
+    document.getElementById('btn-tg-apply').addEventListener('click', () => {
+      tgSyncLink();
+      log('ok', 'tg: настройки сохранены, служба перезапущена, ссылка обновлена');
+    });
+
+    document.getElementById('btn-tg-reset').addEventListener('click', () => {
+      document.getElementById('tg-host').value = tgDefaults.host;
+      document.getElementById('tg-port').value = tgDefaults.port;
+      tgDefaults.dc.forEach((ip, i) => { document.getElementById(`tg-dc${i + 1}`).value = ip; });
+      tgSyncLink();
+      log('info', 'tg: поля вернулись к дефолтам из configs/tg_proxy.config; служба не стартовала, если была выключена');
+    });
+
+    ['tg-host', 'tg-port'].forEach((id) => document.getElementById(id).addEventListener('input', tgSyncLink));
+
+    /* ---------- vpn pause: статус меняется на месте ---------- */
+    document.getElementById('fake-vpn').addEventListener('click', () => {
+      vpnOn = !vpnOn;
+      paintEnginePill();
+      paintDnsPill();
+      paintHero();
+      log(vpnOn ? 'warn' : 'info', vpnOn
+        ? 'vpn: движки остановлены, DNS работает, но не применяется — статусы на паузе'
+        : 'vpn: туннель ушёл, движки и DNS вернулись к прежнему состоянию');
+    });
+
+    drawSpark();
+    paintHero();
+  </script>
+</body>
+</html>

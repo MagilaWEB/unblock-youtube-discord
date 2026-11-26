@@ -1,10 +1,10 @@
 .status {
     display: none;
     align-items: center;
-    gap: 0.6vw;
+    gap: 10px;
     width: 100%;
     margin: inherit;
-    padding: 0.4vw 0.6vw;
+    padding: 8px 10px;
     border-radius: 6px;
     background-color: rgba(32, 35, 50, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.10);
@@ -15,9 +15,9 @@
 }
 
 .status_dot {
-    width: 0.9vw;
-    height: 0.9vw;
-    min-width: 0.9vw;
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
     border-radius: 50%;
     background-color: #6b7280;
     transition: background-color 0.25s ease, box-shadow 0.25s ease;
@@ -43,8 +43,8 @@
 
 .status_text {
     color: #e8e8e8;
-    font-size: 1.3vw;
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
+    font-size: 12.5px;
+    text-shadow: none;
 }
 
 .status_active .status_text {

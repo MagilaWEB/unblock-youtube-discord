@@ -44,9 +44,10 @@ public:
 	 * request must
 	 * actually flow, so a throttled or dead path fails.
 	 * @param abort polled while the transfer runs; true aborts it.
+	 * @param ttfb_ms when non-null, receives the time to first byte in ms.
 	 * @return HTTP response code, or curl error code on failure.
 	 */
-	static std::expected<long, int> checkHost(const std::string& host, const CurlAbort& abort = {});
+	static std::expected<long, int> checkHost(const std::string& host, const CurlAbort& abort = {}, double* ttfb_ms = nullptr);
 
 	/**
 	 * YouTube video cache host, checked by zone: googlevideo.com (modern
@@ -84,7 +85,7 @@ public:
 
 private:
 	/** Perform a single GET request. */
-	static std::expected<long, int> _fetch(const std::string& url, const CurlAbort& abort);
+	static std::expected<long, int> _fetch(const std::string& url, const CurlAbort& abort, double* ttfb_ms = nullptr);
 	/** libcurl progress trampoline: turns the abort predicate into a cancel. */
 	static int						_progressAbort(void* clientp, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow);
 	/** Response body sink (discarded, not stored). */

@@ -336,6 +336,9 @@ void SecondaryWindow::addEventOk(std::function<bool(JSArgs)>&& callback)
 	if (!_created)
 		return;
 
+	// Re-registration replaces the previous handler: a window shown again wires
+	// the same scenario, and stacking would run it twice per click.
+	_event_click[_name].clear();
 	_event_click[_name].push_back(std::move(callback));
 }
 
@@ -349,6 +352,8 @@ void SecondaryWindow::addEventYesNo(std::function<bool(JSArgs)>&& callback)
 	if (!_created)
 		return;
 
+	// Re-registration replaces the previous handler (see addEventOk).
+	_event_yes_no[_name].clear();
 	_event_yes_no[_name].push_back(std::move(callback));
 }
 

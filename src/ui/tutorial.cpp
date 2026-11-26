@@ -91,7 +91,7 @@ void Tutorial::buildStepList()
 
 	// Hand-authored steps: intro + service block (matching the old JS).
 	_steps.push_back(Step{ "__intro__", "intro", "str_tour_intro_title", "str_tour_intro_description", "#tutorial", 0, true });
-	_steps.push_back(Step{ "#zapret .service", "block", "str_tour_services_title", "str_tour_services_description", "", 5, false });
+	_steps.push_back(Step{ "#services", "block", "str_tour_services_title", "str_tour_services_description", "", 5, false });
 
 	for (const auto& raw : _raw_steps)
 		_steps.push_back(Step{ raw.name, raw.type, raw.title, raw.desc, "", raw.priority, false });

@@ -21,16 +21,14 @@ import std;
 export namespace window_geometry
 {
 
-	constexpr int c_base_width		   = 520;
-	constexpr int c_base_height		   = 510;
-	constexpr int c_min_width		   = 480;
-	constexpr int c_min_height		   = 470;
-	constexpr int c_max_default_width  = 690;
-	constexpr int c_max_default_height = 819;
+	constexpr int c_base_width	= 1'280;
+	constexpr int c_base_height = 820;
+	constexpr int c_min_width	= 480;
+	constexpr int c_min_height	= 470;
 
-	constexpr double c_default_width_frac  = 0.345;
-	constexpr double c_default_height_frac = 0.593;
-	constexpr double c_max_fit_frac		   = 0.92;
+	// Fit cap: the default is clamped to this share of the monitor's work area
+	// so it never opens larger than the screen.
+	constexpr double c_max_fit_frac = 0.92;
 
 	// Visible margin: a restored window must intersect some monitor by this.
 	constexpr int c_visible_margin = 100;
@@ -70,11 +68,12 @@ export namespace window_geometry
 
 	inline Geometry defaultGeometry(const Area& work)
 	{
-		int w = std::clamp(static_cast<int>(work.w * c_default_width_frac), c_min_width, c_max_default_width);
-		int h = std::clamp(static_cast<int>(work.h * c_default_height_frac), c_min_height, c_max_default_height);
+		// Wide first-launch default so the concept grids (.grid.work, .masonry,
+		// .grid.two) open in two columns; clamped by the monitor work area and
+		// the content minimum when the screen cannot hold it.
+		int w = std::min(c_base_width, static_cast<int>(work.w * c_max_fit_frac));
+		int h = std::min(c_base_height, static_cast<int>(work.h * c_max_fit_frac));
 
-		w = std::min(w, static_cast<int>(work.w * c_max_fit_frac));
-		h = std::min(h, static_cast<int>(work.h * c_max_fit_frac));
 		w = std::max(w, c_min_width);
 		h = std::max(h, c_min_height);
 

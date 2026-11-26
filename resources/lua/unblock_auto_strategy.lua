@@ -2021,3 +2021,42 @@ function auto_rate_beat(name, data)
 end
 
 timer_set("auto_rate_beat", "auto_rate_beat", 1000, false, {})
+
+-- Strategy ladder export. Per TCP plan the engine keeps a decayed success
+-- score (auto_strategy_score) and an EWMA of the measured speed
+-- (auto_strategy_speed); this timer aggregates both by strategy NUMBER across
+-- the TCP plans of this engine and publishes them to unblock (9999) as
+-- LATEST:zapret_ladder — "N=w,v;N=w,v;..." with w the weight and v the speed
+-- in B/s. The UI renders the ladder from it (w= / v= columns). Purely
+-- additive: no existing signal is touched and a missing beat just leaves the
+-- UI showing "no data".
+function auto_ladder_beat(name, data)
+    local now = os.time()
+    local agg = {}
+    for key, scores in pairs(_G) do
+        if type(key) == "string" and key:sub(1, 15) == "strategy_score#" then
+            local askey = key:sub(16)
+            local speed = auto_strategy_speed(false, askey)
+            for n, entry in pairs(scores) do
+                local w = auto_score_value(entry, now)
+                local v = auto_strategy_speed_value(speed, n, now)
+                local rec = agg[n]
+                if not rec then
+                    rec = { w = 0, v = 0 }
+                    agg[n] = rec
+                end
+                if w > rec.w then rec.w = w end
+                if v > rec.v then rec.v = v end
+            end
+        end
+    end
+
+    local parts = {}
+    for n, rec in pairs(agg) do
+        parts[#parts + 1] = string.format("%d=%.2f,%.0f", n, rec.w, rec.v)
+    end
+
+    send_signal("LATEST", "zapret_ladder", table.concat(parts, ";"), 9999)
+end
+
+timer_set("auto_ladder_beat", "auto_ladder_beat", 2000, false, {})

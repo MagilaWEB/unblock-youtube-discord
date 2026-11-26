@@ -396,6 +396,12 @@ export inline constexpr UINT WM_CLOSE = 0x00'10;
 export inline constexpr UINT WM_SETICON = 0x00'80;
 #undef WM_EXITSIZEMOVE
 export inline constexpr UINT WM_EXITSIZEMOVE = 0x02'32;
+#undef WM_KEYDOWN
+export inline constexpr UINT WM_KEYDOWN = 0x01'00;
+#undef WM_SYSKEYDOWN
+export inline constexpr UINT WM_SYSKEYDOWN = 0x01'04;
+#undef VK_F12
+export inline constexpr UINT VK_F12 = 0x7B;
 #undef SC_CLOSE
 export inline constexpr UINT SC_CLOSE = 0xF0'60;
 #undef MF_GRAYED

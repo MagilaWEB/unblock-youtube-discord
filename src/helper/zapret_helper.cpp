@@ -252,6 +252,20 @@ void ZapretHelper::_log(std::string_view text) const
 	_send(_makeLog(text), c_ipc_port);
 }
 
+void ZapretHelper::_reportPing(double ttfb_ms)
+{
+	if (ttfb_ms <= 0.0)
+		return;
+
+	const double current = _ping_ewma.load();
+	const double next	 = current < 0.0 ? ttfb_ms : current + (ttfb_ms - current) * 0.3;
+	_ping_ewma.store(next);
+
+	// Plain TCP probe latency (time to first byte). Sent next to the throughput
+	// it rides; the UI shows it as "отклик" and drops it after 15s of silence.
+	_send(_makePingSignal(next), c_ipc_port);
+}
+
 void ZapretHelper::_sendSnapshot(std::string_view key, std::string_view payload) const
 {
 	const std::uint64_t seq	  = _snap_seq.fetch_add(1) + 1;
@@ -288,6 +302,11 @@ std::string ZapretHelper::_makeSnapshotChunk(std::string_view key, std::uint64_t
 std::string ZapretHelper::_makeStatsSignal(size_t queued, size_t in_check, size_t known)
 {
 	return std::format("LATEST:helper_stats:{}|{}|{}", queued, in_check, known);
+}
+
+std::string ZapretHelper::_makePingSignal(double ms)
+{
+	return std::format("LATEST:zapret_ping:{:.0f}", ms);
 }
 
 void ZapretHelper::_addHost(std::string_view host)
@@ -501,7 +520,8 @@ void ZapretHelper::_checkHost(std::string_view host, const CurlAbort& abort)
 
 	_log(std::format("{} {}", voice ? "voice check" : "check", host));
 
-	const auto result = voice ? CurlClient::checkVoiceHost(std::string{ host }, abort) : CurlClient::checkHost(std::string{ host }, abort);
+	double	   ttfb_ms = 0.0;
+	const auto result  = voice ? CurlClient::checkVoiceHost(std::string{ host }, abort) : CurlClient::checkHost(std::string{ host }, abort, &ttfb_ms);
 	_send(_makeDoneSignal(host), c_ipc_port);
 
 	// A cancelled probe yields no verdict: the abort means its traffic is not
@@ -527,6 +547,10 @@ void ZapretHelper::_checkHost(std::string_view host, const CurlAbort& abort)
 		// list, so the dead set stays terminal until then. The probe only
 		// pumps traffic; lua raises that VALID on the next confirmation.
 		_log(std::format("ok {} http={}", host, result.value()));
+
+		// Probe latency feeds the UI "отклик" metric.
+		if (!voice)
+			_reportPing(ttfb_ms);
 	}
 	else
 	{
@@ -970,6 +994,15 @@ void ZapretHelper::_refreshUnjudged()
 void ZapretHelper::_idleStep()
 {
 	const auto now = std::chrono::steady_clock::now();
+
+	// Re-publish the last measured probe latency so the UI "отклик" stays fresh
+	// between probes (it drops the value after 15s of silence).
+	if (now - _last_ping_send >= c_ping_resend_interval)
+	{
+		_last_ping_send = now;
+		if (const double ping = _ping_ewma.load(); ping >= 0.0)
+			_send(_makePingSignal(ping), c_ipc_port);
+	}
 
 	bool					 grew		   = false;
 	bool					 send_snapshot = false;

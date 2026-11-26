@@ -34,11 +34,12 @@ function eventClick(element) {
 			try {
 				if (element.hash) history.pushState(null, "", element.hash);
 			} catch (_) {}
+			// Tabs now scroll inside the canvas, not the document: bring the
+			// freshly shown view back to the top.
 			setTimeout(() => {
-				const rect = hash.getBoundingClientRect();
-				const scrollTop = window.scrollY || window.pageYOffset;
-				const targetY = rect.top + scrollTop - 30;
-				window.scrollTo({ top: targetY, behavior: 'smooth' });
+				const canvas = document.querySelector('.canvas');
+				if (canvas) canvas.scrollTo({ top: 0, behavior: 'smooth' });
+				else window.scrollTo({ top: 0, behavior: 'smooth' });
 			}, 0);
 		}
 	})

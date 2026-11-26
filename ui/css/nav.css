@@ -1,124 +1,184 @@
-.nav {
-    z-index                   : 10;
-    position                  : fixed;
-    top                       : -.5em;
-    left                      : -.5em;
-    color                     : #f0f0f0;
-    background-color          : rgba(32, 35, 50, 0.80);
-    border                    : 1px solid rgba(255, 255, 255, 0.10);
-    border-bottom-right-radius: 6px;
-    padding                   : .3vw;
-    box-shadow                : 1px 1px 32px rgba(0, 0, 0, 0.55);
-    transform                 : scale(0.7);
-    transform-origin          : top left;
-    opacity                   : 0.7;
-    transition                : transform 0.35s cubic-bezier(0.2, 0.9, 0.4, 1.1),
-                                opacity 0.35s ease,
-                                box-shadow 0.2s ease;
+/* Left rail. Occupies a fixed-width column; the panel is a floating capsule
+   that expands on hover over the content and never moves the layout. No
+   separate toggle button. */
+
+.rail {
+	position: relative;
+	width   : var(--rail);
+	z-index : 5;
 }
 
-.nav::before {
-    content   : '';
-    position  : absolute;
-    top       : -3vw;
-    left      : -3vw;
-    right     : -3vw;
-    bottom    : -3vw;
-    /* The extended hit area must not swallow clicks meant for the content below. */
-    pointer-events: none;
+/* The capsule: centered in the column, not full height. Native app palette -
+   the same panel tokens the cards use. */
+.rail-panel {
+	position        : absolute;
+	top             : 50%;
+	left            : 14px;
+	transform       : translateY(-50%);
+	width           : 60px;
+	max-height      : calc(100% - 24px);
+	display         : flex;
+	flex-direction  : column;
+	align-items     : center;
+	gap             : 8px;
+	padding         : 12px 6px;
+	border          : 1px solid var(--stroke);
+	border-radius   : 30px;
+	background      : linear-gradient(180deg, var(--panel-strong), var(--panel));
+	backdrop-filter : blur(14px);
+	box-shadow      : var(--shadow);
+	overflow        : hidden;
+	transition      : width 0.2s ease, padding 0.2s ease, border-radius 0.2s ease, box-shadow 0.2s ease;
 }
 
-.nav:hover {
-    transform         : scale(1);
-    opacity           : 1;
-    box-shadow        : 8px 8px 32px rgba(0, 0, 0, 0.55);
+.logo {
+	width          : 40px;
+	height         : 40px;
+	display        : grid;
+	place-items    : center;
+	border-radius  : 50%;
+	font-weight    : 800;
+	font-size      : 18px;
+	letter-spacing : -0.5px;
+	color          : #061021;
+	background     : linear-gradient(135deg, var(--accent-2), var(--accent));
+	box-shadow     : 0 10px 26px -10px rgba(79, 125, 255, 0.9);
+	margin         : 0 0 8px;
+	flex           : 0 0 auto;
+	transition     : width 0.2s ease, border-radius 0.2s ease, margin 0.2s ease;
+}
+
+/* Nav column: centered round buttons. On a short window it scrolls inside the
+   capsule (thin styled scrollbar) instead of pushing the icons off screen. */
+.rail nav {
+	display        : flex;
+	flex-direction : column;
+	width          : 100%;
+	align-items    : center;
+	gap            : 8px;
+	flex           : 1 1 auto;
+	min-height     : 0;
+	overflow-y     : auto;
+	overflow-x     : hidden;
+	scrollbar-width: thin;
+	scrollbar-color: var(--stroke-strong) transparent;
+}
+
+.rail nav::-webkit-scrollbar {
+	width: 5px;
+}
+
+.rail nav::-webkit-scrollbar-thumb {
+	background   : var(--stroke-strong);
+	border-radius: 3px;
+}
+
+.rail nav::-webkit-scrollbar-track {
+	background: transparent;
 }
 
 .nav ul {
-    padding: 0 1vw 0;
-    margin : 0;
+	display       : flex;
+	flex-direction: column;
+	gap           : 8px;
+	width         : 100%;
+	align-items   : center;
+	margin        : 0;
+	padding       : 0;
+	list-style    : none;
 }
 
 .nav li {
-    display : inline;
-    position: relative;
+	position: relative;
+	display : block;
 }
 
-.nav li:not(:last-child)::after {
-    margin-left: .14cm;
-    content    : "|";
-    font-size: 2vw;
-    opacity    : 0.45;
-    transition : opacity 0.2s ease;
+.nav-item {
+	position       : relative;
+	width          : 44px;
+	height         : 44px;
+	display        : flex;
+	align-items    : center;
+	justify-content: center;
+	padding        : 0;
+	gap            : 0;
+	border         : 1px solid transparent;
+	border-radius  : 50%;
+	background     : transparent;
+	color          : var(--text-dim);
+	text-decoration: none;
+	transition     : color 0.18s ease, background 0.18s ease, border-color 0.18s ease, transform 0.18s ease,
+	                 padding 0.18s ease, gap 0.18s ease, width 0.18s ease, border-radius 0.18s ease;
 }
 
-.nav:hover li::after {
-    opacity: 0.7;
+.nav_icon {
+	display    : grid;
+	place-items: center;
+	width      : 22px;
+	height     : 22px;
+	flex       : 0 0 auto;
 }
 
-.nav li a {
-    color          : #e8e8e8;
-    font-size      : 2vw;
-    text-decoration: none;
-    font-weight    : 500;
-    padding        : 0.2vw 0.4vw;
-    display        : inline-block;
-    transition     : color 0.2s ease, transform 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1), text-shadow 0.2s ease;
-    position       : relative;
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
+.nav_icon svg {
+	width : 21px;
+	height: 21px;
 }
 
-.nav li a:not(#active)::before {
-    content      : '';
-    position     : absolute;
-    bottom       : -2px;
-    left         : 0;
-    width        : 100%;
-    height       : 2px;
-    background   : linear-gradient(90deg, transparent, #fff, transparent);
-    border-radius: 2px;
-    transition     : transform 0.2s ease;
-    transform: scaleX(0);
+/* Label collapses to nothing in the compact capsule; the panel clips it, so no
+   popup and no flicker while collapsing. */
+.nav-item .text {
+	max-width  : 0;
+	opacity    : 0;
+	overflow   : hidden;
+	white-space: nowrap;
+	font-size  : 13px;
+	color      : inherit;
+	transition : max-width 0.16s ease, opacity 0.12s ease 0.14s;
 }
 
-.nav li a:hover {
-    color      : #ffffff;
-    transform  : translateY(-1px);
+.nav-item:hover {
+	color     : var(--text);
+	background: rgba(120, 150, 255, 0.10);
+	transform : translateY(-1px);
 }
 
-.nav li a:not(#active):hover::before {
-    transform: scaleX(1);
+.nav-item#active {
+	color        : #fff;
+	border-color : transparent;
+	background   : linear-gradient(140deg, var(--accent), var(--accent-2));
+	box-shadow   : 0 14px 28px -16px rgba(79, 125, 255, 1);
 }
 
-.nav li #active {
-    font-weight: 700;
-    color      : #ffffff;
-    text-shadow: 0 0 4px rgba(255, 255, 255, 0.3);
-    position   : relative;
+/* The active item is a filled circle now; the left bar is not needed. */
+.nav-item#active::before {
+	display: none;
 }
 
-.nav li #active::after {
-    content      : '';
-    position     : absolute;
-    bottom       : -2px;
-    left         : 0;
-    width        : 100%;
-    height       : 2px;
-    background   : linear-gradient(90deg, transparent, #fff, transparent);
-    border-radius: 2px;
-    animation    : activePulse 2s ease-in-out infinite;
+/* Expanded on hover: the capsule becomes a wide pill, every button a row with
+   its label; the rail column keeps its width. */
+.rail:hover .rail-panel {
+	width        : 212px;
+	padding      : 12px 10px;
+	border-radius: 26px;
+	box-shadow   : 26px 0 60px -34px rgba(0, 0, 0, 0.85);
 }
 
-@keyframes activePulse {
+.rail:hover .nav-item {
+	width          : 190px;
+	justify-content: flex-start;
+	gap            : 10px;
+	padding        : 0 14px;
+	border-radius  : 14px;
+}
 
-    0%,
-    100% {
-        opacity  : 1;
-        transform: scaleX(1);
-    }
+.rail:hover .nav-item .text {
+	max-width : 200px;
+	opacity   : 1;
+	transition: max-width 0.2s ease, opacity 0.12s ease;
+}
 
-    50% {
-        opacity  : 0.4;
-        transform: scaleX(0.8);
-    }
+.rail:hover .logo {
+	width        : 190px;
+	border-radius: 14px;
+	margin       : 0 0 8px;
 }

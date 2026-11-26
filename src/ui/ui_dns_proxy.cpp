@@ -9,15 +9,16 @@ import common.dns_config;
 import core;
 import core.debug;
 import core.localization;
+import core.service;
 import core.service_diagnostics;
 import core.timer;
 import core.utils;
+import dom;
 import dom.utils_saucer;
 import ui.widget_background_tasks;
 import ui.widget_button;
-import ui.widget_check_box;
-import ui.widget_editable_list;
-import ui.widget_input;
+import ui.widget_dns_servers;
+import ui.widget_progress;
 import ui.widget_secondary_window;
 import ui.widget_status;
 import unblock.dns_proxy;
@@ -53,37 +54,34 @@ void UiDnsProxy::initialize()
 		}
 	);
 
-	_enable_dns_proxy
-		->create("#dns section .common", "str_checkbox_enable_dns_proxy_title", Localization::Str{ "str_checkbox_enable_dns_proxy_description" });
-	_enable_dns_proxy->addTutorialStep("str_tour_dns_proxy_title", "str_tour_dns_proxy_description", 17);
-	_enable_dns_proxy->addEventClick(
-		[this](JSArgs args)
-		{
-			setEnabled(jsToCpp<bool>(args[0]));
-			return false;
-		}
-	);
-
-	_status_dns->create("#dns section .common");
-	_status_dns->setInactive(Localization::Str{ "str_status_dns_stopped" }());
-	_status_dns->addEventClick(
+	// Header toggle: the enable switch lives in the view head (concept), the
+	// label mirrors the live service state.
+	_dns_toggle->create("#dns_toggle_body", "str_b_dns_enable");
+	_dns_toggle->addModifier("primary");
+	_dns_toggle->addTutorialStep("str_tour_dns_proxy_title", "str_tour_dns_proxy_description", 17);
+	_dns_toggle->addEventClick(
 		[this](JSArgs)
 		{
-			_ui->showServiceReport();
+			setEnabled(!_dns_proxy.isRun());
 			return false;
 		}
 	);
 
-	// Every upstream lives in one editable list as a clean address; the
-	// built-in presets are only the default entries. The first one is the
-	// primary resolver, the rest are fallbacks. The bootstrap list right
-	// below is shared and applied automatically to hostname upstreams.
-	_upstreams->create(
-		"#dns section .common",
-		Localization::Str{ "str_dns_proxy_servers_title" },
-		Localization::Str{ "str_dns_proxy_servers_description" }(),
-		Localization::Str{ "str_input_dns_proxy_custom_placeholder" }()
-	);
+	_pill	   = ui::dom::querySelector("#dns_state_pill");
+	_pill_text = ui::dom::querySelector("#dns_state_pill_text");
+	_kv_q	   = ui::dom::querySelector("#dns_q");
+	_kv_cache  = ui::dom::querySelector("#dns_cache");
+	_kv_err	   = ui::dom::querySelector("#dns_err");
+
+	// No separate status line: the header pill shows the running state and the
+	// counters card shows the numbers. A service-report issue surfaces in the
+	// progress panel's error row (with its own report button) only while the
+	// problem is live.
+	_initProgress();
+
+	// Upstream list: mock rows with a priority number, the address, a DoH/DoT/IP
+	// badge and a remove button, plus the add row.
+	_upstreams->create("#dns_servers_body");
 	_upstreams->addTutorialStep("str_tour_dns_servers_title", "str_tour_dns_servers_description", 18);
 	_upstreams->setValidator([](const std::string& value) { return isValidUpstreamAddress(trimConfigLine(value)); });
 	_upstreams->addEventChange(
@@ -107,74 +105,73 @@ void UiDnsProxy::initialize()
 		bootstrap_csv += (bootstrap_csv.empty() ? "" : ",") + b;
 	_dns_proxy.setBootstrap(bootstrap);
 
-	// The hint cites the shipped defaults (configs/dns_proxy.config), not the
-	// user's override; Localization::Str fills the {} of the text with them.
-	const std::string default_bootstrap_csv = DnsProxy::defaultBootstrap() | std::views::join_with(',') | std::ranges::to<std::string>();
-
-	_bootstrap->create(
-		"#dns section .common",
-		Input::Types::text,
-		JSValue{ bootstrap_csv },
-		Localization::Str{ "str_dns_proxy_bootstrap_title" },
-		Localization::Str{ "str_dns_proxy_bootstrap_description", default_bootstrap_csv }
-	);
-	_bootstrap->addTutorialStep("str_tour_dns_bootstrap_title", "str_tour_dns_bootstrap_description", 19);
-	_bootstrap->setValidator([](const std::string& value) { return parseBootstrapList(trimConfigLine(value)).has_value(); });
-	_bootstrap->addEventSubmit(
-		[this](JSArgs args)
+	_bootstrap_field = ui::dom::create("input");
+	_bootstrap_field.addClass("field").addClass("show").setAttr("type", "text");
+	_bootstrap_field.setAttr("placeholder", Localization::Str{ "str_dns_bootstrap_placeholder" }());
+	_bootstrap_field.setAttr("value", bootstrap_csv);
+	if (auto host = ui::dom::querySelector("#dns_bootstrap_body"); host.valid())
+		host.append(_bootstrap_field);
+	_bootstrap_field.on(
+		ui::dom::Event::Submit,
+		[this](std::string, js::Value value) -> bool
 		{
-			if (auto parsed = parseBootstrapList(trimConfigLine(jsToCpp<std::string>(args[0]))))
+			if (auto parsed = parseBootstrapList(trimConfigLine(value.toString())))
 			{
 				_dns_proxy.setBootstrap(std::move(*parsed));
 				_collectUpstreams();
 				_applyUpstreams();
 			}
 			return false;
-		}
+		},
+		"dns_bootstrap"
 	);
 
-	// Upstream exchange timeout (seconds). Private resolvers stall now and
-	// then, so it is tunable without rebuilding.
+	// Upstream exchange timeout (seconds): a real setting, editable in place.
+	// Private resolvers stall now and then, so it is tunable without a rebuild.
 	std::uint32_t timeout_sec = DnsProxy::defaultTimeout() / 1'000;
 	if (const auto cfg = _ui->userConfig()->parameterSection<std::uint32_t>("DNS", "timeout"); cfg && *cfg >= 1 && *cfg <= 120)
 		timeout_sec = *cfg;
 	_dns_proxy.setTimeout(timeout_sec * 1'000);
 
-	_timeout->create(
-		"#dns section .common",
-		Input::Types::duration_sec,
-		JSValue{ static_cast<int>(timeout_sec) },
-		Localization::Str{ "str_dns_proxy_timeout_title" },
-		Localization::Str{ "str_dns_proxy_timeout_description" },
-		Input::Options{ 1, 120, "sec" }
-	);
-	_timeout->addTutorialStep("str_tour_dns_timeout_title", "str_tour_dns_timeout_description", 20);
-	_timeout->addEventSubmit(
-		[this](JSArgs args)
+	_timeout_field = ui::dom::create("input");
+	_timeout_field.addClass("field").addClass("show").setAttr("type", "text");
+	_timeout_field.value(std::to_string(timeout_sec));
+	if (auto host = ui::dom::querySelector("#dns_timeout_body"); host.valid())
+		host.append(_timeout_field);
+	_timeout_field.on(
+		ui::dom::Event::Submit,
+		[this](std::string, js::Value value) -> bool
 		{
-			const std::string text = trimConfigLine(jsToCpp<std::string>(args[0]));
+			const std::string text = trimConfigLine(value.toString());
 
-			if (int seconds = 0; std::from_chars(text.data(), text.data() + text.size(), seconds).ec == std::errc{})
+			std::uint32_t seconds{ 0 };
+			const auto	  parsed = std::from_chars(text.data(), text.data() + text.size(), seconds);
+			const bool	  valid	 = parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size() && seconds >= 1 && seconds <= 120;
+
+			if (!valid)
 			{
-				_dns_proxy.setTimeout(static_cast<std::uint32_t>(std::clamp(seconds, 1, 120)) * 1'000);
-				_collectUpstreams();
-				_applyUpstreams();
+				// Out of range or not a number: do not apply, restore the value.
+				_timeout_field.value(std::to_string(_dns_proxy.timeout() / 1'000));
+				return false;
 			}
+
+			_dns_proxy.setTimeout(seconds * 1'000);
+			_ui->userConfig()->writeSectionParameter("DNS", "timeout", std::to_string(seconds));
+			_timeout_field.value(std::to_string(seconds));
+			_applyUpstreams();
 			return false;
-		}
+		},
+		"dns_timeout"
 	);
 
-	_test_input->create(
-		"#dns section .common",
-		Input::Types::text,
-		JSValue{ "" },
-		Localization::Str{ "str_input_test_upstream_title" },
-		Localization::Str{ "str_input_test_upstream_description" }
-	);
-	// Inline red flag while the typed server line does not parse.
-	_test_input->setValidator([](const std::string& value) { return isValidUpstreamAddress(trimConfigLine(value)); });
+	// Server test: a plain field + button in the card (concept).
+	_test_field = ui::dom::create("input");
+	_test_field.addClass("field").addClass("show").setAttr("type", "text");
+	_test_field.setAttr("placeholder", Localization::Str{ "str_dns_test_placeholder" }());
+	if (auto host = ui::dom::querySelector("#dns_test_body"); host.valid())
+		host.append(_test_field);
 
-	_test_button->create("#dns section .common", "str_button_test_upstream_title");
+	_test_button->create("#dns_test_body", "str_button_test_upstream_title");
 	_test_button->addTutorialStep("str_tour_dns_test_title", "str_tour_dns_test_description", 21);
 	_test_button->addEventClick(
 		[this](JSArgs)
@@ -183,7 +180,7 @@ void UiDnsProxy::initialize()
 				[this]
 				{
 					// Blocking DOM getter: background task only, never the UI thread.
-					const auto value = jsToCpp<std::string>(_test_input->getValue());
+					const auto value = _test_field.valueStr();
 					// Empty or invalid — the field already says so, no window.
 					if (value.empty() || !isValidUpstreamAddress(trimConfigLine(value)))
 						return;
@@ -203,7 +200,9 @@ void UiDnsProxy::initialize()
 		}
 	);
 
-	_reset_dns->create("#dns section .common", "str_button_reset_defaults_title");
+	_reset_dns->create("#dns_bootstrap_reset", "str_button_reset_defaults_title");
+	_reset_dns->addModifier("ghost");
+	_reset_dns->addModifier("wide");
 	_reset_dns->addEventClick(
 		[this](JSArgs)
 		{
@@ -221,8 +220,8 @@ void UiDnsProxy::initialize()
 			std::string bootstrap_csv;
 			for (const auto& b : DnsProxy::defaultBootstrap())
 				bootstrap_csv += (bootstrap_csv.empty() ? "" : ",") + b;
-			_bootstrap->setValue(JSValue{ bootstrap_csv });
-			_timeout->setValue(JSValue{ static_cast<int>(DnsProxy::defaultTimeout() / 1'000) });
+			_bootstrap_field.setAttr("value", bootstrap_csv);
+			_timeout_field.value(std::to_string(DnsProxy::defaultTimeout() / 1'000));
 
 			_collectUpstreams();
 			_applyUpstreams();
@@ -248,10 +247,6 @@ void UiDnsProxy::initialize()
 	// Seed the proxy and persist the list.
 	_collectUpstreams();
 
-	// The checkbox is the live service state, never a stored preference: the
-	// proxy is a system service that outlives the app, so whatever it is doing
-	// now is the truth. A launch only mirrors it and never starts or stops it.
-	_enable_dns_proxy->setState(_dns_proxy.isRun());
 	_refreshStatus();
 
 	// The very first decision is a one-time consent, remembered separately.
@@ -268,7 +263,8 @@ void UiDnsProxy::initialize()
 
 void UiDnsProxy::setEnabled(bool state)
 {
-	_enable_dns_proxy->setState(state);
+	// Optimistic: the header toggle and the pill follow the intent until the
+	// live service state catches up in _refreshStatus().
 	_applyState(state);
 }
 
@@ -276,18 +272,115 @@ void UiDnsProxy::_applyState(bool state)
 {
 	_ui->backgroundTasks()->start("dns_proxy_apply", "str_task_dns_proxy_title");
 	_apply_pending = true;
+
+	_dnsProgressBegin(state ? ProgressOp::Start : ProgressOp::Stop);
+
 	Core::get().addTask(
 		[this, state]
 		{
 			_ui->unblock()->setDnsEnabled(state);
+			_dns_runner.complete();
 			_apply_pending = false;
 			_ui->backgroundTasks()->finish("dns_proxy_apply");
 		}
 	);
 }
 
+void UiDnsProxy::_initProgress()
+{
+	_progress_dns->create("#dns_state_body");
+	_progress_dns->addEventReport(
+		[this]
+		{
+			_ui->showServiceReport();
+			return true;
+		}
+	);
+
+	_dns_runner.bind(_dns_proxy.service());
+}
+
+void UiDnsProxy::_dnsProgressBegin(ProgressOp op)
+{
+	_dns_runner.reset();
+
+	_dns_progress_op	 = op;
+	_dns_progress_active = true;
+	_dns_progress_seq	 = 0;
+	_dns_error_row		 = 0;
+
+	_progress_dns->hideError();
+
+	if (op == ProgressOp::Stop)
+		_progress_dns->begin(
+			std::vector<Localization::Str>{ Localization::Str{ "str_progress_stage_stop" }, Localization::Str{ "str_progress_stage_wait_stop" } }
+		);
+	else
+		_progress_dns->begin(
+			std::vector<Localization::Str>{ Localization::Str{ "str_progress_stage_service" },
+											Localization::Str{ "str_progress_stage_start" },
+											Localization::Str{ "str_progress_stage_wait" } }
+		);
+}
+
+void UiDnsProxy::_updateProgress()
+{
+	if (!_progress_dns->isCreate() || !_dns_progress_active)
+		return;
+
+	bool				   error{};
+	bool				   finished{};
+	ServiceProgress::Stage stage{};
+	u32					   win32_error{};
+	u32					   exit_code{};
+	u64					   lived{};
+	{
+		auto&			st = *_dns_runner.state;
+		std::lock_guard lock{ st.mutex };
+		if (st.seq == _dns_progress_seq)
+			return;
+
+		_dns_progress_seq = st.seq;
+		error			  = st.error;
+		finished		  = st.finished;
+		stage			  = st.stage;
+		win32_error		  = st.win32_error;
+		exit_code		  = st.win32_exit_code;
+		lived			  = st.lived_ms;
+	}
+
+	const size_t count = progressStageCount(_dns_progress_op);
+	const size_t index = progressStageIndex(stage, _dns_progress_op);
+
+	if (error)
+	{
+		const size_t failed = index < count ? index : count - 1;
+		_progress_dns->setStage(failed, ProgressPanel::StageState::Error);
+		_progress_dns->showError(Localization::Str{ "str_progress_error", win32_error, exit_code, lived }());
+		_dns_error_row		 = 1;
+		_dns_progress_active = false;
+		return;
+	}
+
+	if (finished)
+	{
+		for (size_t i = 0; i < count; ++i)
+			_progress_dns->setStage(i, ProgressPanel::StageState::Done);
+		_progress_dns->finish();
+		_dns_progress_active = false;
+		return;
+	}
+
+	for (size_t i = 0; i < index && i < count; ++i)
+		_progress_dns->setStage(i, ProgressPanel::StageState::Done);
+
+	if (index < count)
+		_progress_dns->setStage(index, ProgressPanel::StageState::Active);
+}
+
 void UiDnsProxy::updateInfoWindow()
 {
+	_updateProgress();
 	LIMIT_UPDATE(Description, 2.F, { _refreshStatus(); })
 }
 
@@ -333,14 +426,10 @@ void UiDnsProxy::_applyUpstreams()
 
 void UiDnsProxy::_refreshStatus()
 {
-	if (!_status_dns->isCreate())
-		return;
-
 	std::string queries		   = "0";
 	std::string cached		   = "0";
 	std::string errors		   = "0";
 	std::string vpn_paused_raw = "0";
-	std::string vpn_name;
 
 	const std::string status = _dns_proxy.status();
 	for (auto row : status | std::views::split('\n'))
@@ -354,65 +443,77 @@ void UiDnsProxy::_refreshStatus()
 			errors = line.substr(7);
 		else if (line.starts_with("vpn_paused="))
 			vpn_paused_raw = line.substr(11);
-		else if (line.starts_with("vpn_name="))
-			vpn_name = line.substr(9);
 	}
 
 	const bool running = _dns_proxy.isRun();
 	const bool issue   = _ui->unblock()->serviceReportCovers("unblock_dns");
 
-	// The service keeps running but steps aside while a VPN tunnel is up: the
-	// adapters hold the tunnel's own resolvers, so our protection is idle. The
-	// key is the service's own verdict: gating it on `running` would drop the
-	// pause for a tick whenever the SCM read lags, and the status text would
-	// then stop changing for good.
-	const bool vpn_paused = vpn_paused_raw != "0";
-
-	// Mirror reality: the box follows the service, not a stored preference.
-	// While a start/stop task is in flight the live state lags the intent, so
-	// keep the optimistic value instead of flickering back.
-	if (!_apply_pending.load() && _enable_dns_proxy->getState() != running)
-		_enable_dns_proxy->setState(running);
-
-	std::string text;
-	bool		dns_unresolved{ false };
-	if (issue)
-		text = Localization::Str{ "str_status_dns_issue", _ui->unblock()->lastServiceReport().verdict }();
-	else if (vpn_paused)
-		text =
-			vpn_name.empty() ? Localization::Str{ "str_status_dns_vpn_paused" }() : Localization::Str{ "str_status_dns_vpn_paused_name", vpn_name }();
-	else if (running)
-		text = Localization::Str{ "str_status_dns_running", queries, cached, errors }();
-	else
+	// Counters as kv rows + the read-only timeout row.
+	if (_kv_q.valid())
 	{
-		// Enough hosts dying on name resolution while the proxy is down is the
-		// signature of a resolver that hands out no addresses, not a plain stop.
-		constexpr std::size_t c_dns_dead_hint_min = 5;
-		const auto			  dns_dead			  = _ui->unblock()->helperDnsDeadHosts().size();
-		dns_unresolved							  = dns_dead >= c_dns_dead_hint_min;
-		text =
-			dns_unresolved ? Localization::Str{ "str_status_dns_stopped_unresolved", dns_dead }() : Localization::Str{ "str_status_dns_stopped" }();
+		_kv_q.html("");
+		_kv_q.text(queries);
+	}
+	if (_kv_cache.valid())
+	{
+		_kv_cache.html("");
+		_kv_cache.text(cached);
+	}
+	if (_kv_err.valid())
+	{
+		_kv_err.html("");
+		_kv_err.text(errors);
 	}
 
-	// One line per variant change: the log narrates exactly what the line shows
-	// and why (issue / vpn pause / running / stopped) with the raw key and the
-	// service state. Counter-only changes stay silent.
+	// The service keeps running but steps aside while a VPN tunnel is up.
+	const bool vpn_paused = vpn_paused_raw != "0";
+
+	// Header toggle label mirrors the live state (unless a task is in flight).
+	if (!_apply_pending.load())
+		_dns_toggle->setTitle(Localization::Str{ running ? "str_b_dns_disable" : "str_b_dns_enable" });
+
+	// Short state pill in the head: the running state lives here, not in a
+	// separate status line.
+	if (_pill.valid())
+	{
+		_pill.removeClass("ok").removeClass("warn").removeClass("bad");
+		if (issue)
+			_pill.addClass("bad");
+		else if (vpn_paused)
+			_pill.addClass("warn");
+		else if (running)
+			_pill.addClass("ok");
+	}
+	if (_pill_text.valid())
+	{
+		const char* state_key = issue	   ? "str_dns_pill_issue"
+							  : vpn_paused ? "str_dns_pill_paused"
+							  : running	   ? "str_dns_pill_running"
+										   : "str_dns_pill_stopped";
+		_pill_text.html("");
+		_pill_text.text(Localization::Str{ state_key }());
+	}
+
+	// One line per variant change: the log narrates what the pill reflects
+	// (issue / vpn pause / running / stopped). Counter-only changes stay silent.
 	const int variant = issue ? 0 : (vpn_paused ? 1 : (running ? 2 : 3));
 	if (variant != _last_variant)
 	{
 		_last_variant = variant;
-		Debug::info("DNS status: variant={} raw=[{}] service={} -> [{}]", variant, vpn_paused_raw, running ? "running" : "stopped", text);
+		Debug::info("DNS status: variant={} vpn=[{}] service={}", variant, vpn_paused_raw, running ? "running" : "stopped");
 	}
 
-	// Re-assert every tick, not only on change: a paint missed once (the line
-	// was written while its tab was hidden) would otherwise stay stale until
-	// the text changed again. The widget clears the label before writing, so
-	// the assignment always invalidates.
-
-	if (issue || vpn_paused || dns_unresolved)
-		_status_dns->setWarning(text);
-	else if (running)
-		_status_dns->setActive(text);
-	else
-		_status_dns->setInactive(text);
+	// The failure report stays reachable: a compact error row in the card (its
+	// own "send report" button) shown only while a report covers the service.
+	// An operation error already using the row is left in place.
+	if (issue && _dns_error_row != 2)
+	{
+		_progress_dns->showError(Localization::Str{ "str_status_dns_issue", _ui->unblock()->lastServiceReport().verdict }());
+		_dns_error_row = 2;
+	}
+	else if (!issue && _dns_error_row == 2)
+	{
+		_progress_dns->hide();
+		_dns_error_row = 0;
+	}
 }

@@ -16,6 +16,9 @@ export class SelectList final : public BaseElement
 {
 	ui::dom::Element _select;	 // dropdown container
 	ui::dom::Element _label;	 // label showing the currently selected option
+	// Guarded: a background task (autopick) may set the value while the UI
+	// thread reads it in the metrics update, so the string needs a lock.
+	std::mutex		 _value_mutex;
 	std::string		 _selected_value;
 
 	// Options as (value, node) pairs: lookup by value is in C++, without
@@ -34,7 +37,7 @@ public:
 	void addEventClick(std::function<bool(JSArgs)>&& callback)							= delete;
 	void create(std::string_view selector, Localization::Str title, bool first = false) = delete;
 
-	void create(std::string_view selector, Localization::Str title, Localization::Str description, bool first = false);
+	void create(std::string_view selector, Localization::Str title, Localization::Str description, std::string_view small = {}, bool first = false);
 	void createOption(JSValue value, Localization::Str text, bool select = false);
 
 	void addEventChange(std::function<bool(JSArgs)>&& callback);

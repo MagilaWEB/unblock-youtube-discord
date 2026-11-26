@@ -1,58 +1,54 @@
-.button.tasks_indicator.show {
+.btn.tasks_indicator.show {
     position: fixed;
-    bottom: 1vw;
-    right: 1vw;
+    bottom: 16px;
+    right: 16px;
     margin: 0;
     width: auto;
-    min-width: 4vw;
+    min-width: 0;
     height: auto;
     opacity: 1;
     visibility: visible;
     transform: none;
     z-index: 20;
-}
-
-.button.tasks_indicator.show button {
-    font-size: 1.2vw;
-    padding: 0.4vw 0.8vw;
-    border-radius: 20px;
-    width: auto;
-    height: auto;
+    font-size: 12px;
+    padding: 9px 13px;
+    border-radius: 999px;
+    background: var(--panel-strong);
 }
 
 .tasks_panel {
     position: absolute;
     bottom: 100%;
     right: 0;
-    margin-bottom: 0.4em;
+    margin-bottom: 8px;
     width: max-content;
-    max-width: 70vw;
+    max-width: 420px;
     max-height: 0;
     opacity: 0;
-    transform: translateY(1vw);
+    transform: translateY(8px);
     overflow: hidden;
     z-index: 30;
     background-color: rgba(28, 31, 46, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 8px;
-    padding: 0 1.1vw;
+    padding: 0 14px;
     transition: opacity 0.3s ease, transform 0.3s ease, max-height 0.3s ease, padding 0.3s ease;
     pointer-events: none;
 }
 
 .tasks_panel.show {
-    max-height: 60vh;
+    max-height: 420px;
     opacity: 1;
     transform: translateY(0);
     overflow: auto;
-    padding: 0.9vw 1.1vw;
+    padding: 12px 14px;
     pointer-events: auto;
 }
 
 .tasks_panel_title {
-    font-size: 1.8vw;
+    font-size: 14px;
     text-align: center;
-    margin-bottom: 0.6vw;
+    margin-bottom: 8px;
     white-space: nowrap;
 }
 
@@ -62,23 +58,23 @@
 }
 
 .tasks_row {
-    margin: 0.6vw 0;
+    margin: 8px 0;
     width: max-content;
     min-width: 100%;
 }
 
 .tasks_label {
-    font-size: 1.6vw;
-    margin-bottom: 0.3vw;
+    font-size: 12.5px;
+    margin-bottom: 4px;
     text-align: left;
     white-space: nowrap;
-    max-width: 64vw;
+    max-width: 380px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .tasks_bar {
-    height: 0.8vw;
+    height: 6px;
     background: rgba(255, 255, 255, 0.12);
     border-radius: 6px;
     overflow: hidden;
@@ -101,6 +97,7 @@
     0% {
         margin-left: -40%;
     }
+
     100% {
         margin-left: 100%;
     }

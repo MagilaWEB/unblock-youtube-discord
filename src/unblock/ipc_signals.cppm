@@ -69,6 +69,13 @@ import ext.windows;
 export class IPCSignals
 {
 public:
+	/** One captured LOG line for the live console (engine + helper feed). */
+	struct ConsoleLine
+	{
+		std::string level;	  // OK / WARNING / INFO (as sent by the writer)
+		std::string text;
+	};
+
 	[[nodiscard]] static IPCSignals&								 get();
 	[[nodiscard]] std::optional<std::string>						 getString(std::string_view name);
 	[[nodiscard]] std::optional<bool>								 getBool(std::string_view name);
@@ -85,6 +92,9 @@ public:
 	[[nodiscard]] bool												 snapshotContains(std::string_view name, std::string_view token);
 	void															 clear(std::string_view name);
 	void															 clearAll();
+
+	/** Moves out and clears the buffered LOG lines (live console feed). */
+	[[nodiscard]] std::vector<ConsoleLine> drainConsole();
 
 	IPCSignals(const IPCSignals&)			 = delete;
 	IPCSignals& operator=(const IPCSignals&) = delete;
@@ -119,6 +129,12 @@ private:
 	std::unordered_map<std::string, LatestEntry>  _latest;
 	std::unordered_map<std::string, SnapBuilding> _snap_building;
 	mutable std::mutex							  _mutex;
+
+	// Live console ring: every LOG datagram is captured here (bounded) and
+	// drained by the UI. The writers are the helper and the Lua engine, so the
+	// feed is exactly the "zapret + zapret_helper" the concept console wants.
+	static constexpr std::size_t c_console_cap{ 2'000 };
+	std::deque<ConsoleLine>		 _console;
 
 	struct Socket
 	{

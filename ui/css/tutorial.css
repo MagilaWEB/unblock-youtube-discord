@@ -9,19 +9,19 @@ main article#tutorial.active section {
 }
 
 main article#tutorial .block {
-    padding: 1.6vw 2.4vw;
+    padding: 18px 22px;
 }
 
 main article#tutorial .block h2 {
-    margin     : 0 0 1.1vw 0;
-    font-size  : 2.2vw;
+    margin     : 0 0 8px 0;
+    font-size  : 14.5px;
     font-weight: 600;
 }
 
 main article#tutorial .block p {
     margin         : 0;
-    font-size      : 1.55vw;
-    line-height    : 2.5vw;
+    font-size      : 13px;
+    line-height    : 1.6;
     color          : rgba(240, 240, 240, 0.9);
     white-space    : pre-line;
     overflow-wrap  : break-word;
@@ -81,15 +81,15 @@ main article#tutorial .block p {
 
 #tour_panel {
     position        : absolute;
-    width           : 37.4vw;
-    min-width       : 24.2vw;
-    max-width       : 48.4vw;
-    max-height      : 60vh;
+    width           : 380px;
+    min-width       : 300px;
+    max-width       : 460px;
+    max-height      : 460px;
     overflow        : auto;
     background-color: rgba(28, 31, 46, 0.96);
     border          : 1px solid rgba(255, 255, 255, 0.14);
     border-radius   : 12px;
-    padding         : 1.32vw 1.54vw;
+    padding         : 16px 18px;
     box-shadow      : 0 12px 40px rgba(0, 0, 0, 0.6);
     z-index         : 62;
     pointer-events  : auto;
@@ -104,39 +104,39 @@ main article#tutorial .block p {
 }
 
 #tour_panel .tour_panel_title {
-    margin      : 0 0 0.6vw 0;
-    font-size   : 2.19vw;
+    margin      : 0 0 8px 0;
+    font-size   : 17px;
     font-weight : 600;
     color       : #ffffff;
 }
 
 #tour_panel .tour_panel_desc {
-    margin        : 0 0 1vw 0;
-    font-size     : 1.61vw;
-    line-height   : 2.53vw;
+    margin        : 0 0 12px 0;
+    font-size     : 13px;
+    line-height   : 1.6;
     color         : rgba(240, 240, 240, 0.92);
     white-space   : pre-line;
     overflow-wrap : break-word;
 }
 
 #tour_panel .tour_panel_counter {
-    font-size    : 1.27vw;
+    font-size    : 11px;
     color        : rgba(240, 240, 240, 0.55);
-    margin-bottom: 0.7vw;
+    margin-bottom: 8px;
 }
 
 #tour_panel .tour_panel_buttons {
     display        : flex;
     align-items    : center;
     justify-content: flex-end;
-    gap            : 0.6vw;
+    gap            : 8px;
 }
 
 #tour_panel .tour_btn {
     cursor        : pointer;
     color         : #f0f0f0;
-    font-size     : 1.38vw;
-    padding       : 0.4vw 1vw;
+    font-size     : 13px;
+    padding       : 8px 14px;
     border-radius : 6px;
     background-color: rgba(45, 50, 66, 0.82);
     border        : 1px solid rgba(255, 255, 255, 0.10);

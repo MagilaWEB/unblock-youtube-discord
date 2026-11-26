@@ -33,6 +33,7 @@ struct DiagnosticsFixture
 			ofs << "str_diag_verdict_antivirus=VERDICT_ANTIVIRUS\n";
 			ofs << "str_diag_verdict_registration=VERDICT_REGISTRATION\n";
 			ofs << "str_diag_verdict_disabled=VERDICT_DISABLED\n";
+			ofs << "str_diag_verdict_delete_pending=VERDICT_DELETE_PENDING\n";
 			ofs << "str_diag_verdict_scm=VERDICT_SCM\n";
 			ofs << "str_diag_verdict_probe_exit=VERDICT_PROBE_EXIT {}\n";
 			ofs << "str_diag_verdict_conflict=VERDICT_CONFLICT {}\n";
@@ -380,6 +381,24 @@ TEST_CASE("Diagnostics: a start rejected with 1058 gets the disabled verdict", "
 	// service and not the probe (issue #132).
 	CHECK(report.verdict == "VERDICT_DISABLED");
 	CHECK(report.fullText().contains("str_diag_check_service_disabled_error"));
+}
+
+TEST_CASE("Diagnostics: a service marked for deletion outranks the disabled verdict", "[service_diagnostics]")
+{
+	DiagnosticsFixture fx;
+
+	auto evidence		= cleanEvidence();
+	evidence.start_type = 4;	// SERVICE_DISABLED: the config heal cannot stick either
+
+	auto failure		= makeFailure();
+	failure.win32_error = 1'072;	// ERROR_SERVICE_MARKED_FOR_DELETE
+
+	auto report = buildReport(failure, evidence);
+
+	// 1072 is the real blocker: the SCM refuses the start and every change of
+	// the registration, so "enable the service" would send the user in circles.
+	CHECK(report.verdict == "VERDICT_DELETE_PENDING");
+	CHECK(report.fullText().contains("str_diag_check_service_delete_pending"));
 }
 
 TEST_CASE("Diagnostics: probe 1063 is not indicative and does not raise the verdict", "[service_diagnostics]")

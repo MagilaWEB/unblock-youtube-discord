@@ -72,7 +72,7 @@ curl_slist* CurlClient::_buildHeaders()
 	return list;
 }
 
-std::expected<long, int> CurlClient::_fetch(const std::string& url, const CurlAbort& abort)
+std::expected<long, int> CurlClient::_fetch(const std::string& url, const CurlAbort& abort, double* ttfb_ms)
 {
 	std::unique_ptr<CURL, CurlCleanup> curl{ curl_easy_init() };
 	if (!curl)
@@ -103,6 +103,14 @@ std::expected<long, int> CurlClient::_fetch(const std::string& url, const CurlAb
 	long code{ 0 };
 	curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &code);
 
+	if (ttfb_ms)
+	{
+		// Time to first byte, in ms: a proxy for the path latency to the host.
+		double ttfb_sec{ 0.0 };
+		curl_easy_getinfo(curl.get(), CURLINFO_STARTTRANSFER_TIME, &ttfb_sec);
+		*ttfb_ms = ttfb_sec * 1000.0;
+	}
+
 	return code;
 }
 
@@ -118,11 +126,11 @@ bool CurlClient::isVideoHost(std::string_view host)
 	return inZone(".googlevideo.com") || inZone(".c.youtube.com");
 }
 
-std::expected<long, int> CurlClient::checkHost(const std::string& host, const CurlAbort& abort)
+std::expected<long, int> CurlClient::checkHost(const std::string& host, const CurlAbort& abort, double* ttfb_ms)
 {
 	const std::string url = isVideoHost(host) ? std::format("https://{}/videoplayback?expire=1", host) : std::format("https://{}", host);
 
-	return _fetch(url, abort);
+	return _fetch(url, abort, ttfb_ms);
 }
 
 std::expected<long, int> CurlClient::checkVoiceHost(const std::string& host, const CurlAbort& abort)

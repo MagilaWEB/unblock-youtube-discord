@@ -218,24 +218,28 @@ void IPCSignals::_listen()
 			continue;
 		}
 
-		// LOG signals — print and done
+		// LOG signals — print and buffer for the live console.
 		if (type == "LOG")
 		{
-			if (key == "OK")
+			if (key == "OK" || key == "WARNING" || key == "INFO")
 			{
-				Debug::ok("IPC: {}", val);
+				{
+					std::lock_guard lock(_mutex);
+					_console.push_back(ConsoleLine{ std::string{ key }, val });
+					if (_console.size() > c_console_cap)
+						_console.pop_front();
+				}
+
+				if (key == "OK")
+					Debug::ok("IPC: {}", val);
+				else if (key == "WARNING")
+					Debug::warning("IPC: {}", val);
+				else
+					Debug::info("IPC: {}", val);
+
 				continue;
 			}
-			if (key == "WARNING")
-			{
-				Debug::warning("IPC: {}", val);
-				continue;
-			}
-			if (key == "INFO")
-			{
-				Debug::info("IPC: {}", val);
-				continue;
-			}
+
 			Debug::warning("IPC: unknown log level [{}]", key);
 			continue;
 		}
@@ -457,4 +461,14 @@ void IPCSignals::clearAll()
 	_data.clear();
 	_latest.clear();
 	_snap_building.clear();
+}
+
+std::vector<IPCSignals::ConsoleLine> IPCSignals::drainConsole()
+{
+	std::lock_guard			 lock(_mutex);
+	std::vector<ConsoleLine> out;
+	out.reserve(_console.size());
+	out.assign(std::make_move_iterator(_console.begin()), std::make_move_iterator(_console.end()));
+	_console.clear();
+	return out;
 }

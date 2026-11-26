@@ -9,6 +9,7 @@ import core;
 import core.localization;
 import core.timer;
 import core.utils;
+import dom;
 import dom.utils_saucer;
 import ui.widget_input;
 import ui.widget_list_ul;
@@ -20,14 +21,12 @@ UiZapretHelper::UiZapretHelper(std::shared_ptr<Ui> ui, std::string_view root) : 
 
 void UiZapretHelper::initialize()
 {
+	// Host lists (checking/seen/valid/error/exhausted/unjudged) no longer live
+	// on the Zapret tab: they belong to the "Verdikty" board and are created
+	// elsewhere. Here only the summary grid and the settings remain.
 	_initHelperSettings();
 	_initHelperSummary();
-	_initHelperChecking();
-	_initHelperSeen();
-	_initHelperValid();
-	_initHelperError();
-	_initHelperExhausted();
-	_initHelperUnjudged();
+	_initHelperLadder();
 }
 
 void UiZapretHelper::setVisible(bool visible)
@@ -54,7 +53,6 @@ void UiZapretHelper::setVisible(bool visible)
 	toggle(_list_helper_error);
 	toggle(_list_helper_exhausted);
 	toggle(_list_helper_unjudged);
-	toggle(_helper_summary);
 	toggle(_helper_pool);
 	toggle(_helper_recheck_min);
 	toggle(_helper_errors_progress_min);
@@ -63,13 +61,122 @@ void UiZapretHelper::setVisible(bool visible)
 
 void UiZapretHelper::_initHelperSummary()
 {
-	_helper_summary->create(_sel(" .common"));
-	_helper_summary->addTutorialStep("str_tour_helper_summary_title", "str_tour_helper_summary_description", 11);
+	// The numeric effectiveness line is gone: the orb carries the percentage,
+	// the kv-grid carries the counts. Only the grid handles are bound here.
+	_kv_queued	  = ui::dom::querySelector("#zapret_kv_queued");
+	_kv_valid	  = ui::dom::querySelector("#zapret_kv_valid");
+	_kv_error	  = ui::dom::querySelector("#zapret_kv_error");
+	_kv_exhausted = ui::dom::querySelector("#zapret_kv_exhausted");
+	_kv_unjudged  = ui::dom::querySelector("#zapret_kv_unjudged");
+}
+
+void UiZapretHelper::_initHelperLadder()
+{
+	_ladder->create("#zapret_ladder_body");
+}
+
+void UiZapretHelper::updateLadder()
+{
+	if (!_ladder->isCreate())
+		return;
+
+	// The macro argument must not carry commas (a std::map<...> type would
+	// split it), so the body lives in _syncLadder().
+	LIMIT_UPDATE(HelperLadder, 1.F, { _syncLadder(); })
+}
+
+void UiZapretHelper::_syncLadder()
+{
+	// The helper mirrors the label Lua sent, and with the weighted ladder that
+	// label carries the weight of the moment the host was judged, e.g.
+	// "strategy_1(w=10.00)". The Lua rating keys strategies by the bare name
+	// ("strategy_1"), so they must be joined on it - otherwise every strategy
+	// lands in the list twice: once with hosts and no weight, once the reverse.
+	const auto bare = [](std::string_view strategy)
+	{
+		const auto cut = strategy.find('(');
+		return std::string{ cut == std::string_view::npos ? strategy : strategy.substr(0, cut) };
+	};
+
+	// The badge is the strategy number, not the row order. "direct" is 0.
+	const auto number_of = [](std::string_view name)
+	{
+		constexpr std::string_view prefix{ "strategy_" };
+		if (name == "direct")
+			return 0;
+		if (!name.starts_with(prefix))
+			return -1;
+
+		int		   value{};
+		const auto digits	 = name.substr(prefix.size());
+		const auto [ptr, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+		return ec == std::errc{} && ptr == digits.data() + digits.size() ? value : -1;
+	};
+
+	// Coverage: confirmed hosts grouped by the bare strategy name (TCP).
+	std::map<std::string, size_t> counts;
+	for (const auto& entry : _ui->unblock()->helperValidHosts())
+		++counts[bare(entry.second)];
+
+	// Lua rating: the plan's decayed score and measured speed per strategy.
+	const auto rating = _ui->unblock()->zapretLadder();
+
+	// Quantize to what the row actually prints (w=0.01, v=0.1 KB/s): the raw
+	// doubles drift on every tick, and an unchanged render must not touch the
+	// DOM at all.
+	const auto quant = [](double value, double step) { return std::round(value / step) * step; };
+
+	std::set<std::string> names;
+	for (const auto& entry : counts)
+		names.insert(entry.first);
+	for (const auto& entry : rating)
+		names.insert(entry.first);
+
+	std::vector<Ladder::Row> rows;
+	rows.reserve(names.size());
+	for (const auto& name : names)
+	{
+		Ladder::Row row;
+		row.label  = name;
+		row.number = number_of(name);
+
+		if (const auto it = counts.find(name); it != counts.end())
+			row.hosts = it->second;
+
+		if (const auto it = rating.find(name); it != rating.end())
+		{
+			row.weight = quant(it->second.weight, 0.01);
+			row.speed  = quant(it->second.speed, 102.4);
+		}
+
+		rows.push_back(std::move(row));
+	}
+
+	// Best first: weight, then coverage, then the name. The name is not
+	// cosmetic: without a total order std::ranges::sort may permute equal
+	// weights on every tick, and the rows would visibly swap places.
+	std::ranges::sort(
+		rows,
+		[](const Ladder::Row& a, const Ladder::Row& b)
+		{
+			if (a.weight != b.weight)
+				return a.weight > b.weight;
+			if (a.hosts != b.hosts)
+				return a.hosts > b.hosts;
+			return a.label < b.label;
+		}
+	);
+
+	if (rows == _last_ladder)
+		return;
+
+	_last_ladder = rows;
+	_ladder->setRows(std::move(rows));
 }
 
 void UiZapretHelper::_initHelperChecking()
 {
-	_list_helper_checking->create(_sel(" section"), Localization::Str{ "str_zapret_helper_checking_title", 0, 0 }());
+	_list_helper_checking->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_checking_title", 0, 0 }());
 }
 
 std::span<const UiZapretHelper::HelperSettingDef> UiZapretHelper::helperSettingDefs()
@@ -77,24 +184,24 @@ std::span<const UiZapretHelper::HelperSettingDef> UiZapretHelper::helperSettingD
 	// Defaults mirror HelperConfig::defaults() (src/helper/config.cppm).
 	// Kept as literals: ui target does not link the helper parser.
 	static const HelperSettingDef defs[]{
-		{			 "pool_size",Input::Types::count,10, 1,64,	  "","str_helper_pool_title",				   "str_helper_pool_description",&UiZapretHelper::_helper_pool						 },
+		{			 "pool_size",Input::Types::count,10, 1,64,	  "","str_helper_pool_label",				   "str_helper_pool_description",&UiZapretHelper::_helper_pool						 },
 		{ "recheck_interval_min",
 		 Input::Types::duration_min,
 		 10, 5,
 		 180, "min",
-		 "str_helper_recheck_min_title",		 "str_helper_recheck_min_description",
+		 "str_helper_recheck_min_label",		 "str_helper_recheck_min_description",
 		 &UiZapretHelper::_helper_recheck_min		 },
 		{  "errors_progress_min",
 		 Input::Types::duration_min,
 		 2, 1,
 		 30, "min",
-		 "str_helper_errors_progress_min_title", "str_helper_errors_progress_min_description",
+		 "str_helper_errors_progress_min_label", "str_helper_errors_progress_min_description",
 		 &UiZapretHelper::_helper_errors_progress_min },
 		{	"errors_recheck_sec",
 		 Input::Types::duration_sec,
 		 15, 5,
 		 300, "sec",
-		 "str_helper_errors_recheck_sec_title",  "str_helper_errors_recheck_sec_description",
+		 "str_helper_errors_recheck_sec_label",  "str_helper_errors_recheck_sec_description",
 		 &UiZapretHelper::_helper_errors_recheck_sec },
 	};
 
@@ -113,10 +220,10 @@ void UiZapretHelper::_initHelperSettings()
 	{
 		auto& widget = this->*def.widget;
 		widget->create(
-			_sel(" .common"),
+			_sel(" #zapret_helper_body"),
 			def.type,
 			JSValue{ static_cast<int>(_helperSettingU32(def.key, def.fallback)) },
-			Localization::Str{ def.title },
+			Localization::Str{ def.title, def.min_value, def.max_value },
 			Localization::Str{ def.description },
 			Input::Options{ def.min_value, def.max_value, std::string{ def.unit } }
 		);
@@ -124,6 +231,17 @@ void UiZapretHelper::_initHelperSettings()
 	}
 
 	_helper_pool->addTutorialStep("str_tour_helper_settings_title", "str_tour_helper_settings_description", 12);
+
+	// "Применить": the concept helper card keeps an explicit apply action
+	// next to the settings (the inputs also commit on Enter).
+	_helper_apply->create(_sel(" #zapret_helper_actions"), "str_helper_apply");
+	_helper_apply->addEventClick(
+		[this](JSArgs)
+		{
+			_applyHelperSettings();
+			return false;
+		}
+	);
 
 	_pushHelperSettings();
 }
@@ -175,7 +293,7 @@ void UiZapretHelper::updateChecking()
 
 void UiZapretHelper::_initHelperSeen()
 {
-	_list_helper_seen->create(_sel(" section"), Localization::Str{ "str_zapret_helper_seen_title", 0 }());
+	_list_helper_seen->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_seen_title", 0 }());
 }
 
 void UiZapretHelper::updateSeen()
@@ -199,7 +317,7 @@ void UiZapretHelper::updateSeen()
 
 void UiZapretHelper::_initHelperValid()
 {
-	_list_helper_valid->create(_sel(" section"), Localization::Str{ "str_zapret_helper_valid_title", 0 }());
+	_list_helper_valid->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_valid_title", 0 }());
 }
 
 void UiZapretHelper::updateValid()
@@ -223,7 +341,7 @@ void UiZapretHelper::updateValid()
 
 void UiZapretHelper::_initHelperError()
 {
-	_list_helper_error->create(_sel(" section"), Localization::Str{ "str_zapret_helper_error_title", 0 }());
+	_list_helper_error->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_error_title", 0 }());
 }
 
 void UiZapretHelper::updateError()
@@ -247,7 +365,7 @@ void UiZapretHelper::updateError()
 
 void UiZapretHelper::_initHelperExhausted()
 {
-	_list_helper_exhausted->create(_sel(" section"), Localization::Str{ "str_zapret_helper_exhausted_title", 0 }());
+	_list_helper_exhausted->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_exhausted_title", 0 }());
 }
 
 void UiZapretHelper::updateExhausted()
@@ -271,7 +389,7 @@ void UiZapretHelper::updateExhausted()
 
 void UiZapretHelper::_initHelperUnjudged()
 {
-	_list_helper_unjudged->create(_sel(" section"), Localization::Str{ "str_zapret_helper_unjudged_title", 0 }());
+	_list_helper_unjudged->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_unjudged_title", 0 }());
 }
 
 void UiZapretHelper::updateUnjudged()
@@ -295,25 +413,39 @@ void UiZapretHelper::updateUnjudged()
 
 void UiZapretHelper::updateSummary()
 {
-	if (!_helper_summary->isCreate())
+	if (!_kv_valid.valid())
 		return;
 
-	// Effectiveness = share of judged hosts that work: valid / (valid + error
-	// + exhausted). unjudged is pending, so it is shown but not in the ratio.
+	// Live helper counts as kv rows (queued / valid / error / exhausted /
+	// unjudged). The numeric effectiveness sentence is gone — the orb shows the
+	// percentage.
 	LIMIT_UPDATE(HelperSummary, 1.F, {
 		const auto valid	 = _ui->unblock()->helperValidHosts().size();
 		const auto error	 = _ui->unblock()->helperErrorHosts().size();
 		const auto exhausted = _ui->unblock()->helperExhaustedHosts().size();
 		const auto unjudged	 = _ui->unblock()->helperUnjudgedHosts().size();
-		const auto dns_dead	 = _ui->unblock()->helperDnsDeadHosts().size();
-		const auto judged	 = valid + error + exhausted;
-		const auto percent	 = judged != 0 ? static_cast<unsigned>((valid * 100 + judged / 2) / judged) : 0U;
 
-		// Macro argument: a braced initializer with commas would split it, so
-		// this call keeps the utils::format form.
-		_helper_summary->setText(
-			utils::format(Localization::Str{ "str_zapret_helper_summary" }(), percent, valid, error, exhausted, unjudged, dns_dead)
-		);
+		const auto		  stats = _ui->unblock()->helperStats();
+		const std::string kv	= utils::format("{}|{}|{}|{}|{}", stats.queued, valid, error, exhausted, unjudged);
+		if (kv != _last_kv)
+		{
+			_last_kv = kv;
+
+			const auto set_kv = [](ui::dom::Element& el, std::size_t value)
+			{
+				if (!el.valid())
+					return;
+
+				el.html("");
+				el.text(std::to_string(value));
+			};
+
+			set_kv(_kv_queued, stats.queued);
+			set_kv(_kv_valid, valid);
+			set_kv(_kv_error, error);
+			set_kv(_kv_exhausted, exhausted);
+			set_kv(_kv_unjudged, unjudged);
+		}
 	})
 }
 

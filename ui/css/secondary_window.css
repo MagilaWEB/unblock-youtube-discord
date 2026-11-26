@@ -18,6 +18,21 @@
 	visibility: visible;
 }
 
+/* A closed modal must not keep eating clicks. Its own descendants set
+   visibility: visible (.block in base.css, .list_ul.show), which overrides the
+   inherited hidden and leaves an invisible click target over the app - the
+   domain-test result list did exactly that. Clamp the whole subtree while the
+   window is not shown. */
+.secondary_window:not(.show) {
+	pointer-events: none;
+}
+
+.secondary_window:not(.show) .content,
+.secondary_window:not(.show) .content * {
+	visibility   : hidden !important;
+	pointer-events: none !important;
+}
+
 .secondary_window .content {
 	position        : absolute;
 	top             : 50%;
@@ -27,16 +42,16 @@
 	background-color: rgba(28, 31, 46, 0.94);
 	border          : 1px solid rgba(255, 255, 255, 0.12);
 	border-radius   : 8px;
-	padding         : 1.9vw 2.2vw;
+	padding         : 22px 26px;
 	will-change     : transform, border-color;
 	contain         : layout style;
 }
 
 .secondary_window .content .title {
-	margin       : 0 0 1vw 0;
+	margin       : 0 0 12px 0;
 	text-align   : center;
-	padding      : 1vw 0;
-	font-size    : 4.08vw;
+	padding      : 0 0 8px;
+	font-size    : 20px;
 	line-height  : 1.3;
 	word-break   : break-word;
 	overflow-wrap: break-word;
@@ -45,15 +60,15 @@
 }
 
 .secondary_window .content .description {
-	margin       : 1.7vw 0 1.3vw;
-	padding      : 0.9vw 1.1vw;
+	margin       : 0 0 16px;
+	padding      : 12px 14px;
 	border       : 1px solid rgba(255, 255, 255, 0.1);
 	text-align   : left;
-	font-size    : 2.2vw;
+	font-size    : 13px;
 	white-space  : pre-line;
 	overflow     : auto;
-	max-height   : 40vh;
-	line-height  : 3vw;
+	max-height   : 320px;
+	line-height  : 1.6;
 	border-radius: 6px;
 	will-change  : transform, opacity;
 	transform    : translateZ(0);
@@ -65,8 +80,8 @@
 .secondary_window .content .progress {
 	position        : relative;
 	display         : none;
-	height          : 3vw;
-	margin          : 0 0 1.3vw;
+	height          : 8px;
+	margin          : 0 0 16px;
 	overflow        : hidden;
 	border          : 1px solid rgba(255, 255, 255, 0.10);
 	border-radius   : 6px;
@@ -88,16 +103,16 @@
 
 .secondary_window .content .progress .progress_text {
 	position       : absolute;
-	top            : 0;
+	top            : -20px;
 	left           : 0;
 	right          : 0;
 	bottom         : 0;
 	display        : flex;
 	align-items    : center;
 	justify-content: center;
-	font-size      : 1.6vw;
+	font-size      : 11px;
 	color          : #f0f0f0;
-	text-shadow    : 0 0 6px rgba(0, 0, 0, 0.65);
+	text-shadow    : none;
 }
 
 .secondary_window.show .content .description .list_ul {
@@ -111,7 +126,7 @@
 }
 
 .secondary_window .content .description .list_ul ul {
-	font-size : 1.5vw;
+	font-size : 12px;
 	max-height: 100%;
 	overflow  : hidden;
 }
@@ -132,16 +147,16 @@
 
 .secondary_window .content .horizontally .button {
 	display: inline-block;
-	margin : 0 2.4vw;
+	margin : 0 8px;
 }
 
 .secondary_window .content .vertically .button {
 	display: block;
-	margin : 0.9vw auto;
+	margin : 8px auto;
 }
 
 .secondary_window .content .elements .button {
-	width: 17.2vw;
+	width: auto;
 }
 
 .secondary_window .content .elements .button button {
@@ -149,58 +164,15 @@
 	border-radius: 6px;
 }
 
-.secondary_window.show .content {
-	animation: borderGlow 4s ease-in-out 0.5s infinite;
-}
-
-
 .secondary_window.show .content .elements {
 	animation: fadeSlideUp 0.4s ease-out 0.25s forwards;
 	opacity  : 0;
-	transform: translateY(3vw) translateZ(0);
+	transform: translateY(12px) translateZ(0);
 }
 
 @keyframes fadeSlideUp {
 	to {
 		opacity  : 1;
 		transform: translateY(0) translateZ(0);
-	}
-}
-
-@keyframes borderGlow {
-
-	0%,
-	100% {
-		border-color: rgba(255, 255, 255, 0.12);
-	}
-
-	50% {
-		border-color: rgba(255, 255, 255, 0.35);
-	}
-}
-
-@keyframes gentleBreathing {
-	0% {
-		transform: scale(1) translateZ(0);
-	}
-
-	50% {
-		transform: scale(1.02) translateZ(0);
-	}
-
-	100% {
-		transform: scale(1) translateZ(0);
-	}
-}
-
-@keyframes gentleSway {
-
-	0%,
-	100% {
-		transform: scale(1) translateZ(0);
-	}
-
-	50% {
-		transform: scale(1.05) translateZ(0);
 	}
 }

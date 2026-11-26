@@ -1,23 +1,23 @@
 .anim_loader {
     display      : inline-block;
-    width        : 8vw;
-    height       : 8vw;
+    width        : 48px;
+    height       : 48px;
     position     : relative;
-    transform    : scale(0.6) translateY(-30%);
+    transform    : scale(0.75);
     border-radius: 50%;
-    border       : 0.8vw solid rgba(255, 255, 255, 0.1);
+    border       : 4px solid rgba(255, 255, 255, 0.1);
     box-sizing   : border-box;
 }
 
 .anim_loader div {
     content         : "";
     position        : absolute;
-    top             : -0.8vw;
-    left            : -0.8vw;
-    right           : -0.8vw;
-    bottom          : -0.8vw;
+    top             : -4px;
+    left            : -4px;
+    right           : -4px;
+    bottom          : -4px;
     border-radius   : 50%;
-    border          : 0.8vw solid transparent;
+    border          : 4px solid transparent;
     border-top-color: currentColor;
     box-sizing      : border-box;
     animation       : anim_loader 1.25s linear infinite;

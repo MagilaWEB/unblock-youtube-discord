@@ -8,9 +8,9 @@
 
 .list_ul ul {
     margin          : 0;
-    padding         : 0 1vw;
-    font-size       : 1.4vw;
-    max-height      : 20em;
+    padding         : 6px 10px;
+    font-size       : 12px;
+    max-height      : 220px;
     overflow        : auto;
     border-top      : 1px solid rgba(255, 255, 255, 0.1);
     background-color: rgba(28, 31, 45, 0.65);
@@ -21,7 +21,7 @@
 
 .list_ul ul li {
     position       : relative;
-    padding-left   : 3%;
+    padding-left   : 14px;
     line-height    : 130%;
     list-style-type: none;
 }

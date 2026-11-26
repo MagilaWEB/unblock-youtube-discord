@@ -10,7 +10,7 @@ import ui.widget_secondary_window;
 
 void Ui::_removeApp()
 {
-	_remove_app->create("#unblock section .common", "str_button_remove");
+	_remove_app->create("#unblock_actions", "str_button_remove");
 	_remove_app->addTutorialStep("str_tour_remove_app_title", "str_tour_remove_app_description", 27);
 	_remove_app->addEventClick(
 		[ui_self = self](JSArgs)

@@ -4,7 +4,7 @@ str_h2_zapret2=Zapret2
 str_h2_zapret1=Zapret (classic)
 str_h2_unblock=Unblock
 str_h2_dns=DNS
-str_h2_tg_ws_proxy=Telegram Proxy
+str_h2_tg_ws_proxy=Telegram proxy
 str_h2_about=About
 
 // About tab
@@ -15,16 +15,18 @@ The project is open source; questions, ideas and bug reports are welcome via the
 // About BUTTON
 str_link_to_github=↗ GitHub
 str_link_to_telegram=↗ Telegram
-str_link_report_issue=🐞 Report a problem
+str_link_report_issue=Report a problem
 
 // BUTTON HOME
 str_b_start_zapret=▶ Start Zapret
-str_b_restart_unblock=🔄 Restart Zapret
+str_b_restart_unblock=Restart Zapret
 str_b_stop_zapret=⏹ Stop Zapret
-str_b_run_auto_config_zapret=⚙️ Auto-config Zapret
+str_b_run_auto_config_zapret=Auto-config Zapret
 str_b_stop_service_all=⏹ Stop all Services
+str_maintenance_stage_engine=Stopping the engine and services
+str_maintenance_stage_network=Stopping DNS and Telegram
 
-str_b_start_testing_zapret=🧪 Test
+str_b_start_testing_zapret=Test
 
 // console text
 str_console_selected_config=Configuration selected [{}].
@@ -68,45 +70,45 @@ str_service_report_dump=Service report saved to file: {}
 
 // Warning/error url
 str_warning_url=access problem: {}
-str_warning_url_dns=🚫 DNS gives no address: {}
+str_warning_url_dns=DNS gives no address: {}
 str_result_url_testing=Testing completed with result [{}] out of [{}] total success [{}%]
 str_base_testing_url_success=Basic test successful, starting full test...
 
-str_root_directory_error=⚠️ Invalid application path: [{}]
+str_root_directory_error=Invalid application path: [{}]
 The application cannot work correctly if the path contains spaces or Cyrillic characters. This is a limitation of the Windows Service Manager. Please move the program to a path that contains only Latin characters and no spaces.
 
 // Success url
-str_success_url=✅ Successful access: {}
+str_success_url=Successful access: {}
 
 // Common
-str_please_wait=⏳ Please wait...
+str_please_wait=Please wait...
 str_warning=⚠ Warning
-str_error=❌ Error
+str_error=Error
 
 str_warning_copy_application_running=Unblock is already running. Cannot start another instance.
 str_error_webview2_missing=Unblock requires the Microsoft Edge WebView2 Runtime. It is not a browser, but a system engine that applications use to render their interface. Install it and run the app again. Download: https://developer.microsoft.com/microsoft-edge/webview2/
 str_error_window_create=Failed to create the application window. Try restarting Unblock.
 
 // Removing
-str_button_remove=🗑 Uninstall Unblock
-str_remove_app_description=🗑 Uninstall Unblock
+str_button_remove=Uninstall Unblock
+str_remove_app_description=Uninstall Unblock
 All Unblock services will be removed, system settings restored from backups, and settings reset.
 This action is irreversible. Are you sure you want to continue?
 
 // Input console log info
-str_beginning_auto_selection=🔍 Starting automatic configuration selection
+str_beginning_auto_selection=Starting automatic configuration selection
 str_auto_strategy_vpn_paused=⏸ Auto-selection paused: an active VPN tunnel was detected
 str_auto_strategy_vpn_paused_name=⏸ Auto-selection paused: the active VPN tunnel is «{}»
-str_auto_strategy_no_hosts=⚠️ Auto-selection cannot start: no service is enabled — the host list is empty
-str_auto_strategy_service_failed=⛔ Auto-selection stopped: the service did not start, there is nothing left to try — see the failure report
+str_auto_strategy_no_hosts=Auto-selection cannot start: no service is enabled — the host list is empty
+str_auto_strategy_service_failed=Auto-selection stopped: the service did not start, there is nothing left to try — see the failure report
 
 // BLOCK HOME
-str_h2_verified_domains=✅ Available domains (Zapret):
+str_h2_verified_domains=Available domains (Zapret):
 
 // Check update app startup
-str_checkbox_check_update_app_startup_title=🔄 Check for updates at startup
+str_checkbox_check_update_app_startup_title=Check for updates at startup
 str_checkbox_check_update_app_startup_description=Automatically check for new Unblock version every time the app starts.
-str_window_error_update_unblock=❌ Update error
+str_window_error_update_unblock=Update error
 Could not check or download the update.
 Possible reasons:
 • No internet connection
@@ -116,54 +118,53 @@ Possible reasons:
 Check your connection and try again.
 
 // Check update
-str_bottom_check_update_app_startup_title=🔍 Check for updates
-str_button_check_update_app_progress_title=🔍 Checking for updates...
+str_bottom_check_update_app_startup_title=Check for updates
+str_button_check_update_app_progress_title=Checking for updates...
 
 // Secondary Window
-str_b_secondary_window_ok=✅ OK
-str_b_secondary_window_yes=✅ Yes
-str_b_secondary_window_no=❌ No
+str_b_secondary_window_ok=OK
+str_b_secondary_window_yes=Yes
+str_b_secondary_window_no=No
 str_b_secondary_window_cancel=↩ Cancel
-str_b_secondary_window_cancelling=⏳ Cancelling...
-str_button_send_report=📨 Send report
+str_b_secondary_window_cancelling=Cancelling...
+str_button_send_report=Send report
 
 // Secondary Window start\stop service
-str_window_service_start_wait_description=▶ Starting services...
 str_window_service_stop_wait_description=⏹ Stopping services...
 
 // Secondary Window Wait testing domain
-str_secondary_window_description_wait_domain=📡 Testing domains...
-str_window_info_testing=📋 Testing info
+str_secondary_window_description_wait_domain=Testing domains...
+str_window_info_testing=Testing info
 str_secondary_window_description_info_domain=Domain test results:
-str_window_title_info_result=✅ Results: {}%
+str_window_title_info_result=Results: {}%
 
 // Secondary Window auto start wait
-str_window_auto_start_wait_description=🔍 Selecting configuration...
+str_window_auto_start_wait_description=Selecting configuration...
 This can take a very long time: Zapret tries hundreds of bypass strategies, verifying each potentially working one through zapret-helper.
 Factors:
 • Internet quality
 • Resource availability
 • ISP blocking level
 
-str_window_auto_start_wait_description_zapret1=🔍 Selecting configuration...
+str_window_auto_start_wait_description_zapret1=Selecting configuration...
 This can take a very long time: classic Zapret iterates over bypass strategies, verifying each one with a plain request.
 Factors:
 • Internet quality
 • Resource availability
 • ISP blocking level
 
-str_window_auto_start_wait_name_strategy_description=🧪 Testing bypass option:
+str_window_auto_start_wait_name_strategy_description=Testing bypass option:
 ├ Configuration: [{}]
 └ Strategies version: [{}]
 
-str_window_auto_start_wait_name_strategy_description_zapret1=🧪 Testing bypass option:
+str_window_auto_start_wait_name_strategy_description_zapret1=Testing bypass option:
 ├ Configuration: [{}]
 ├ Strategies version: [{}]
 └ Fake profile: [{}]
 
-str_window_auto_start_wait_live=✅ Alive: {} | 🔍 Checking: {} | ❌ Errors: {} | 🪦 Dead: {}
+str_window_auto_start_wait_live=Alive: {} | Checking: {} | Errors: {} | Dead: {}
 
-str_window_configuration_selection_error=❌ Automatic selection failed
+str_window_configuration_selection_error=Automatic selection failed
 Possible reasons:
 • Resources not responding
 • Unstable connection
@@ -172,41 +173,41 @@ Solutions:
 • Or use a VPN
 
 // Secondary Window service failure diagnostics
-str_window_service_report_title=🩺 Service failure diagnostics
+str_window_service_report_title=Service failure diagnostics
 
 // Secondary Window nothing to bypass
-str_window_no_bypass_targets=❌ Nothing to bypass
+str_window_no_bypass_targets=Nothing to bypass
 No service is selected and no custom hosts or IP addresses were added.
 Select at least one service in the list or add your own hosts/IP — otherwise there is nothing to bypass.
 
 // Secondary Window info new update unblock
-str_window_update_unblock=🔄 Unblock update available v{}
+str_window_update_unblock=Unblock update available v{}
 The application will be automatically updated and restarted.
 Do you want to install the update now?
 
-str_window_wait_update_unblock=⏳ Downloading Unblock update...
+str_window_wait_update_unblock=Downloading Unblock update...
 Do not close the application. It will restart automatically when finished.
 
 // Secondary Window continue select strategy
-str_window_continue_select_strategy_title=✅ Configuration selected
+str_window_continue_select_strategy_title=Configuration selected
 str_window_continue_select_strategy_description=Selected:
 ├ Config: [{}]
 └ Version: [{}]
 
-❓ Does everything work as it should?
+Does everything work as it should?
 
-✅ It works — click «Yes»: selection is finished.
-🔍 It doesn't work — click «No»: we'll keep looking for another option.
+It works — click «Yes»: selection is finished.
+It doesn't work — click «No»: we'll keep looking for another option.
 
 str_window_continue_select_strategy_description_zapret1=Selected:
 ├ Config: [{}]
 ├ Version: [{}]
 └ Fake profile: [{}]
 
-❓ Does everything work as it should?
+Does everything work as it should?
 
-✅ It works — click «Yes»: selection is finished.
-🔍 It doesn't work — click «No»: we'll keep looking for another option.
+It works — click «Yes»: selection is finished.
+It doesn't work — click «No»: we'll keep looking for another option.
 
 // Secondary Window warning to conflict service
 str_window_warning_conflict_service=⚠ Conflicting services: [{}]
@@ -227,7 +228,7 @@ str_window_enable_dns_proxy_description=⚙ Enable the DNS proxy?
 Unblock will run a local encrypted DNS server and add its own domain-to-IP mappings to the system hosts file.
 Safe: can be disabled in settings.
 
-str_window_wait_test_whitelist_description=🔍 Checking provider whitelists...
+str_window_wait_test_whitelist_description=Checking provider whitelists...
 Unblock does not provide tools to bypass whitelists. The test will determine if restrictions exist.
 This may take a while.
 
@@ -240,38 +241,38 @@ Please check your network connection, cables, or Wi-Fi.
 Unblock cannot function without network access.
 
 // Zapret titles blocks
-str_zapret_service_title=🔓 Service
-str_zapret_helper_checking_title=🔍 Hosts being checked ({}, queue {}):
-str_zapret_helper_seen_title=🛰️ Hosts processed through Zapret ({}):
-str_zapret_helper_valid_title=✅ Working hosts ({}):
-str_zapret_helper_error_title=⚠️ Hosts with errors ({}):
+str_zapret_service_title=Service
+str_zapret_helper_checking_title=Hosts being checked ({}, queue {}):
+str_zapret_helper_seen_title=Hosts processed through Zapret ({}):
+str_zapret_helper_valid_title=Working hosts ({}):
+str_zapret_helper_error_title=Hosts with errors ({}):
 str_zapret_helper_error_item={} - {}
 str_zapret_helper_valid_item={} - {}
-str_zapret_helper_exhausted_title=🪦 Hosts with no working strategy ({}):
+str_zapret_helper_exhausted_title=Hosts with no working strategy ({}):
 str_zapret_helper_exhausted_item={} - {}
-str_zapret_helper_unjudged_title=🦔 Hosts without a Zapret verdict ({}):
-str_zapret_helper_summary=Effectiveness: {}% · ✅ {} · ⚠️ {} · 🪦 {} · 🦔 {} · 🚫 {}
+str_zapret_helper_unjudged_title=Hosts without a Zapret verdict ({}):
+str_zapret_helper_summary=Effectiveness: {}% · {} · {} · {} · {} · {}
 
 // Helper runtime settings ([HELPER])
-str_helper_pool_title=🧵 Helper thread pool
+str_helper_pool_title=Helper thread pool
 str_helper_pool_description=How many hosts zapret-helper checks in parallel (1..64, default 20).
 Each worker does a plain GET: the body is read and discarded, a host counts as working only if traffic actually flows. The pool resizes live, no service restart.
 Few threads (1..5) — the queue drains slowly, verdicts lag and auto_strategy rotates longer.
 Many (40+) — spikes network and CPU load; on a weak link checks start hitting timeouts.
 10..30 is enough for most. Stored in [HELPER], survives reboots.
-str_helper_recheck_min_title=🔁 Full recheck period
+str_helper_recheck_min_title=Full recheck period
 str_helper_recheck_min_description=How often the helper rechecks ALL known hosts, in minutes (5..180, default 30).
 Plain integers only, no suffixes. On expiry every host is requeued at once.
 Frequent (5..10) — fresh verdicts, but constant background traffic and load.
 Rare (120+) — quiet, but OK/FAIL verdicts stay stale long after a network or strategy change.
 Applies immediately, the next cycle already uses the new period.
-str_helper_errors_progress_min_title=🚨 Aggressive recheck of fresh errors
+str_helper_errors_progress_min_title=Aggressive recheck of fresh errors
 str_helper_errors_progress_min_description=How many minutes after the first error a host is rechecked aggressively, with no pauses (1..30, default 3). Plain integers only, no suffixes.
 During the hot phase every pass requeues the host with no throttling.
 So a failed host recovers fast once the strategy or network heals.
 Short window (1) — less check spam; long (20+) — stubborn hammering of sick hosts.
 Pairs with the next parameter: once the hot phase ends, the interval above kicks in.
-str_helper_errors_recheck_sec_title=🐢 Stale-error recheck interval
+str_helper_errors_recheck_sec_title=Stale-error recheck interval
 str_helper_errors_recheck_sec_description=Stale errors are rechecked at most once per N seconds (5..300, default 30).
 Plain integers only, no suffixes. Guards against an endless dead-host loop.
 Small (5) — revived hosts are noticed faster, but more background noise.
@@ -279,100 +280,93 @@ Large (180+) — quiet air, but a revived host sits in errors until the next ful
 Hosts currently being checked are never duplicated by the throttle.
 
 // Zapret custom lists
-str_zapret_custom_title=🛠️ Custom lists
-str_zapret_custom_hosts_title=🌐 Custom hosts
+str_zapret_custom_title=Custom lists
+str_zapret_custom_hosts_title=Custom hosts
 str_zapret_custom_hosts_description=Domains added to the common blocklist (all.list) and processed regardless of the selected services.
 str_input_zapret_custom_hosts_placeholder=Add a host (e.g. example.com) and press Enter
-str_zapret_custom_ip_set_title=🌐 Custom IP-set
+str_zapret_custom_ip_set_title=Custom IP-set
 str_zapret_custom_ip_set_description=IP addresses and subnets added to the common ip-set (all.list).
 str_input_zapret_custom_ip_set_placeholder=Add an IP or subnet (e.g. 1.2.3.0/24) and press Enter
-str_zapret_custom_domains_exclude_title=🚫 Domain exceptions
+str_zapret_custom_domains_exclude_title=Domain exceptions
 str_zapret_custom_domains_exclude_description=Domains that must not be touched (added to domains_exclude.list).
 str_input_zapret_custom_domains_exclude_placeholder=Add an exception (e.g. bank.ru) and press Enter
-str_zapret_custom_ip_exclude_title=🚫 IP exceptions
+str_zapret_custom_ip_exclude_title=IP exceptions
 str_zapret_custom_ip_exclude_description=IP addresses and subnets that must not be touched (added to ip-exclude.list).
 str_input_zapret_custom_ip_exclude_placeholder=Add an IP or subnet (e.g. 192.168.0.0/16) and press Enter
 
 // Setting common show console
-str_checkbox_show_console_title=📟 Show console
+str_checkbox_show_console_title=Show console
 str_checkbox_show_console_description=Opens a console window with Unblock logs.
 
 // Setting common keep physical window size across monitors
-str_checkbox_keep_physical_size_title=🖥 Same window size on all monitors
+str_checkbox_keep_physical_size_title=Same window size on all monitors
 str_checkbox_keep_physical_size_description=Preserve the physical window size when dragging between monitors with different scaling. Handy when monitors match in inches but not in resolution. Applies on restart.
 
 // Setting common testing on startup
-str_checkbox_testing_startup_title=🧪 Test at startup
-str_checkbox_testing_startup_description=🧪 Automatically test site availability when the application starts.
+str_checkbox_testing_startup_title=Test at startup
+str_checkbox_testing_startup_description=Automatically test site availability when the application starts.
 When enabled, Unblock will immediately check whether bypasses for major services (YouTube, Discord, Instagram, etc.) are working.
 Test results will be shown on the main screen as a list of accessible domains.
 This helps quickly verify that the selected configuration is working and, if needed, rerun automatic configuration selection.
 
 // DNS proxy (AdGuard DnsLibs, unblock_dns service)
-str_checkbox_enable_dns_proxy_title=🔒 DNS proxy
-str_checkbox_enable_dns_proxy_description=🔒 System DNS over encrypted servers (DoH): all resolution bypasses the ISP.
+str_checkbox_enable_dns_proxy_title=DNS proxy
+str_checkbox_enable_dns_proxy_description=System DNS over encrypted servers (DoH): all resolution bypasses the ISP.
 When enabled, Unblock starts the unblock_dns service and points adapter DNS at 127.0.0.1.
 When disabled, DNS settings are restored.
-str_dns_proxy_servers_title=🌐 DNS servers
-str_dns_proxy_servers_description=🌐 Each line is a DNS server address (DoH/DoT/QUIC or a plain IP). The first server is primary, the rest are fallbacks. The "Reset to defaults" button restores the built-in list.
+str_dns_proxy_servers_title=DNS servers
+str_dns_proxy_servers_description=Each line is a DNS server address (DoH/DoT/QUIC or a plain IP). The first server is primary, the rest are fallbacks. The "Reset to defaults" button restores the built-in list.
 Examples: https://dns.geohide.ru:8443/dns-query or tls://dns.adguard.com
-str_dns_proxy_bootstrap_title=🧩 Bootstrap
-str_dns_proxy_bootstrap_description=🧩 Plain DNS servers, comma-separated; used to resolve the address of DoH/DoT servers (hostname to IP only). Defaults: {}. Press Enter to apply.
-str_dns_proxy_timeout_title=⏱️ Query timeout
-str_dns_proxy_timeout_description=⏱️ Seconds to wait for a DNS server response (1–120). Private resolvers like GeoHide stall now and then — raise it if you see errors. Press Enter to apply.
+str_dns_proxy_bootstrap_title=Bootstrap
+str_dns_proxy_bootstrap_description=Plain DNS servers, comma-separated; used to resolve the address of DoH/DoT servers (hostname to IP only). Defaults: {}. Press Enter to apply.
+str_dns_proxy_timeout_title=Query timeout
+str_dns_proxy_timeout_description=Seconds to wait for a DNS server response (1–120). Private resolvers like GeoHide stall now and then — raise it if you see errors. Press Enter to apply.
 str_input_dns_proxy_custom_placeholder=Add a server (e.g. https://cloudflare-dns.com/dns-query) and press Enter
-str_input_test_upstream_title=🧪 Server check
-str_input_test_upstream_description=🧪 Server line to check with the button below.
+str_input_test_upstream_title=Server check
+str_input_test_upstream_description=Server line to check with the button below.
 The check runs through unblock_dns — AdguardDns64.dll must sit next to it or you will see a load error.
-str_button_test_upstream_title=🧪 Check server
-str_button_reset_defaults_title=♻️ Reset to defaults
-str_status_dns_running=🌐 DNS proxy running · queries: {} · cached: {} · errors: {}
-str_status_dns_stopped=🌐 DNS proxy stopped
-str_status_dns_stopped_unresolved=🌐 DNS proxy stopped · 🚫 {} hosts do not resolve — DNS gives no addresses, enable the DNS proxy
+str_button_test_upstream_title=Check server
+str_button_reset_defaults_title=Reset to defaults
 str_status_dns_issue=⚠ DNS proxy — {} (click for the report)
-str_status_dns_vpn_paused=⏸ DNS proxy running but not applied: an active VPN tunnel is in use
-str_status_dns_vpn_paused_name=⏸ DNS proxy running but not applied: «{}» is in use
-str_status_tg_running=📱 Telegram proxy running
-str_status_tg_stopped=📱 Telegram proxy stopped
 str_status_tg_issue=⚠ Telegram proxy — {} (click for the report)
-str_window_test_upstream_title=🧪 Server check
-str_task_dns_proxy_title=🔒 Applying DNS proxy
-str_task_dns_proxy_test_title=🧪 Checking DNS server
+str_window_test_upstream_title=Server check
+str_task_dns_proxy_title=Applying DNS proxy
+str_task_dns_proxy_test_title=Checking DNS server
 
 // Setting common enable local proxy telegram
-str_checkbox_enable_proxy_tg_title=📱 Proxy for Telegram
-str_checkbox_enable_proxy_tg_description=🔒 Local proxy for Telegram
+str_checkbox_enable_proxy_tg_title=Proxy for Telegram
+str_checkbox_enable_proxy_tg_description=Local proxy for Telegram
 Creates a proxy server on your device. It is TgWsProxy software adapted for Unblock. It does not connect to external servers and works locally to bypass blocks.
-str_button_proxy_link_tg_title=🔗 Connect proxy to Telegram
-str_button_proxy_copy_link_tg_title=📋 Copy link
-str_b_proxy_tg_apply=💾 Apply settings
+str_button_proxy_link_tg_title=Connect proxy to Telegram
+str_button_proxy_copy_link_tg_title=Copy link
+str_b_proxy_tg_apply=Apply settings
 
 // Setting tg ws proxy
-str_proxy_tg_host_title=🌐 Host
+str_proxy_tg_host_title=Host
 str_proxy_tg_host_description=Address the proxy listens on. Default is {} — works locally only.
 
-str_proxy_tg_port_title=🔌 Port
+str_proxy_tg_port_title=Port
 str_proxy_tg_port_description=Proxy server port. Default is {}. Used for the Telegram connection too.
 
-str_proxy_tg_dc_ip_1_title=📡 Datacenter 1
+str_proxy_tg_dc_ip_1_title=Datacenter 1
 str_proxy_tg_dc_ip_1_description=IP address of Telegram's first datacenter.
 
-str_proxy_tg_dc_ip_2_title=📡 Datacenter 2
+str_proxy_tg_dc_ip_2_title=Datacenter 2
 str_proxy_tg_dc_ip_2_description=IP address of Telegram's second datacenter.
 
-str_proxy_tg_dc_ip_3_title=📡 Datacenter 3
+str_proxy_tg_dc_ip_3_title=Datacenter 3
 str_proxy_tg_dc_ip_3_description=IP address of Telegram's third datacenter.
 
-str_proxy_tg_dc_ip_4_title=📡 Datacenter 4
+str_proxy_tg_dc_ip_4_title=Datacenter 4
 str_proxy_tg_dc_ip_4_description=IP address of Telegram's fourth datacenter.
 
-str_proxy_tg_cfproxy_domain_title=☁️ Cloudflare domain
+str_proxy_tg_cfproxy_domain_title=Cloudflare domain
 str_proxy_tg_cfproxy_domain_description=Cloudflare Worker domain the proxy runs through. Used to bypass blocking.
 
 str_proxy_tg_apply_description=Applies changed proxy settings: stops the service, restarts it with new parameters and connects to Telegram.
 
 // Setting checkbox unblock enable services
-str_unblock_enable_discord_title=🎤 Discord
+str_unblock_enable_discord_title=Discord
 str_unblock_enable_discord_description=Bypass Discord blocking.
 → Enable together with Cloudflare.
 
@@ -380,51 +374,51 @@ str_unblock_enable_cloudflare_title=☁ Cloudflare
 str_unblock_enable_cloudflare_description=Bypass Cloudflare blocking — a protection service used by many websites.
 Enable if sites behind Cloudflare are unavailable.
 
-str_unblock_enable_instagram_title=📸 Instagram
+str_unblock_enable_instagram_title=Instagram
 str_unblock_enable_instagram_description=Bypass Instagram blocking.
 
-str_unblock_enable_facebook_title=📘 Facebook
+str_unblock_enable_facebook_title=Facebook
 str_unblock_enable_facebook_description=Bypass Facebook and related services (Instagram, Messenger).
 
-str_unblock_enable_torrent_tracers_title=📥 Torrent trackers
+str_unblock_enable_torrent_tracers_title=Torrent trackers
 str_unblock_enable_torrent_tracers_description=Bypass blocking of torrent trackers (Rutor, RuTracker, etc.).
 
-str_unblock_enable_x.com_title=🐦 X.com
+str_unblock_enable_x.com_title=X.com
 str_unblock_enable_x.com_description=Bypass X (Twitter) blocking.
 
-str_unblock_enable_youtube_title=🎬 YouTube
+str_unblock_enable_youtube_title=YouTube
 str_unblock_enable_youtube_description=Bypass YouTube blocking.
 
-str_unblock_enable_game_mod_title=🎮 Online games
+str_unblock_enable_game_mod_title=Online games
 str_unblock_enable_game_mod_description=Mode for game servers.
 ⚠ May trigger anti-cheat, break other services.
 Enable only if you experience issues in games.
 
-str_unblock_enable_torproject_title=🧅 Torproject
+str_unblock_enable_torproject_title=Torproject
 str_unblock_enable_torproject_description=Bypass Tor blocking.
 
-str_unblock_enable_speedtest_title=📊 Speedtest
+str_unblock_enable_speedtest_title=Speedtest
 str_unblock_enable_speedtest_description=Bypass blocking of the Speedtest internet speed testing service.
 
-str_unblock_enable_amazon_title=📦 Amazon
+str_unblock_enable_amazon_title=Amazon
 str_unblock_enable_amazon_description=Bypass blocking of Amazon (website and AWS cloud services).
 
 // Setting checkbox unblock enable TLD
-str_unblock_enable_tld_title=🌐 TLD filtering mode
+str_unblock_enable_tld_title=TLD filtering mode
 str_unblock_enable_tld_description=TLD filtering:
 When enabled, blocking bypass is applied to all domain zones listed in configs\blacklist\tld.list (com, net, ua, and others).
 
 // Setting manual config
-str_select_config_title=📂 Select configuration
+str_select_config_title=Select configuration
 str_select_config_description=Choose a strategy file for bypassing blocks.
 Settings will be saved for future launches.
 
 // Setting fake profile (classic Zapret1)
-str_select_fake_bin_title=🎭 Fake profile
+str_select_fake_bin_title=Fake profile
 str_select_fake_bin_description=Choose the fake packet profile (ClientHello and SNI domain) for classic Zapret.
 
 // Engine selector
-str_select_engine_title=🧠 Bypass engine
+str_select_engine_title=Bypass engine
 str_select_engine_description=Zapret2 is the main engine with adaptive rotation and helper. Classic Zapret uses static strategies without helper.
 
 // Engine status line
@@ -437,14 +431,14 @@ str_status_engine_vpn_paused=⏸ Zapret paused: an active VPN tunnel was detecte
 str_status_engine_vpn_paused_name=⏸ Zapret paused: «{}» is up
 
 // Setting strategy version
-str_select_version_strategy_title=📚 Strategy list version
+str_select_version_strategy_title=Strategy list version
 str_select_version_strategy_description=Choose strategy list for bypassing blocks:
 Current (recommended) – new, regularly updated strategies.
 Legacy – old strategies from previous Unblock versions.
 
 // Tutorial
 str_h2_tutorial=Tutorial
-str_tutorial_intro_title=🧭 What is Unblock
+str_tutorial_intro_title=What is Unblock
 str_tutorial_intro_description=Unblock is an interactive manager for bypassing blocking of websites and services on the internet.
 Everything runs locally on your device and only when you enable the required features.
 
@@ -455,25 +449,25 @@ What Unblock can do:
 • DNS blocking bypass (DNS) — uses the system hosts file to substitute addresses before the request reaches your ISP's DNS servers.
 • Local proxy for Telegram — creates a proxy server on your device to bypass Telegram blocking.
 
-str_tutorial_quick_start_title=🚀 Quick start
+str_tutorial_quick_start_title=Quick start
 str_tutorial_quick_start_steps=1. Open the Zapret tab, choose the bypass engine (Zapret2 is the main one, classic Zapret uses static strategies) and enable the services you need, for example YouTube.
-2. Click «⚙️ Auto-config Zapret» — the program will find a working configuration on its own.
+2. Click «Auto-config Zapret» — the program will find a working configuration on its own.
 3. Wait for the selection to finish. If resources are available, the «Configuration selected» window will appear — click «Yes» to finish.
 4. Everything works — enjoy the internet!
 
-str_tutorial_tab_zapret_title=🔓 Zapret tab
-str_tutorial_tab_zapret_description=The main tab — here you control DPI blocking bypass.
+str_tutorial_tab_zapret_title=Zapret tab
+str_tutorial_tab_zapret_description=The main tab - here you control DPI blocking bypass. Host verdicts live here at the bottom.
 Only one engine runs at a time: starting one stops the other.
 
-• «🧠 Bypass engine» — technology choice: Zapret2 (the main engine with adaptive strategy rotation and the zapret-helper assistant) or classic Zapret (static winws strategies, no helper).
+• «Bypass engine» — technology choice: Zapret2 (the main engine with adaptive strategy rotation and the zapret-helper assistant) or classic Zapret (static winws strategies, no helper).
 • Status indicator — shows which engine is currently running and the live traffic rate through Zapret: green pulse means active, gray means stopped.
-• «🎭 Fake profile» (classic Zapret only) — fake packet profile selection: it controls which ClientHello and SNI go into the strategies.
-• «▶ Start Zapret» / «🔄 Restart Zapret» / «⏹ Stop Zapret» — start, restart and stop the bypass service.
-• «⚙️ Auto-config Zapret» — automatic selection of a working configuration with resource availability checks.
-• «📂 Select configuration» — manual choice of the bypass strategy file.
-• «📚 Strategy list version» — choose current or legacy strategies (current is recommended).
+• «Fake profile» (classic Zapret only) — fake packet profile selection: it controls which ClientHello and SNI go into the strategies.
+• «▶ Start Zapret» / «Restart Zapret» / «⏹ Stop Zapret» — start, restart and stop the bypass service.
+• «Auto-config Zapret» — automatic selection of a working configuration with resource availability checks.
+• «Select configuration» — manual choice of the bypass strategy file.
+• «Strategy list version» — choose current or legacy strategies (current is recommended).
 • Service checkboxes — enable bypass for specific services: YouTube, Discord, Cloudflare, Instagram, Facebook, X.com, torrent trackers, online games, Tor, Speedtest, Amazon.
-• «🧪 Test» — checks domain availability. The result is shown in a separate window.
+• «Test» — checks domain availability. The result is shown in a separate window.
 • Custom lists — manual hosts, IP sets and exclusion lists: what to bypass and what to keep direct.
 • Helper (Zapret2) — the zapret-helper settings (worker pool, recheck and error timings) and the live config effectiveness line (share of working hosts among the judged ones).
 
@@ -481,62 +475,62 @@ Keep in mind: auto-config and testing can take a very long time. Zapret tries hu
 
 Host lists are displayed below: being checked, processed through Zapret, working and with errors.
 
-str_tutorial_tab_unblock_title=⚙️ Unblock tab
+str_tutorial_tab_unblock_title=Unblock tab
 str_tutorial_tab_unblock_description=The tab with general application settings:
 
-• «📟 Show console» — opens a window with Unblock logs for debugging.
-• «🧪 Test at startup» — automatically checks site availability right after the application starts.
+• «Show console» — opens a window with Unblock logs for debugging.
+• «Test at startup» — automatically checks site availability right after the application starts.
 • «⏹ Stop all Services» — stops all active services at once: Zapret, the DNS proxy and the Telegram proxy.
-• «🖥 Same window size on all monitors» — keeps the same physical window size on monitors with different scaling (applies after a restart).
+• «Same window size on all monitors» — keeps the same physical window size on monitors with different scaling (applies after a restart).
 
-str_tutorial_tab_dns_title=📁 DNS tab
+str_tutorial_tab_dns_title=DNS tab
 str_tutorial_tab_dns_description=A local encrypted DNS proxy: all DNS resolution bypasses the ISP's servers.
 
 When enabled, Unblock starts the unblock_dns service, points adapter DNS at 127.0.0.1, and adds its own domain-to-IP mappings to the system hosts file.
 Safe: when disabled, Unblock restores the original adapter DNS and hosts file content.
 
-• «🌐 DNS servers» — upstream resolvers (primary + fallbacks); plain DNS, DoH and DoT are supported.
-• «🧩 Bootstrap» — plain DNS used only to resolve the DoH/DoT server hostnames.
-• «⏱️ Query timeout» — how long to wait for a response.
-• «🧪 Check server» — checks whether a typed server responds.
+• «DNS servers» — upstream resolvers (primary + fallbacks); plain DNS, DoH and DoT are supported.
+• «Bootstrap» — plain DNS used only to resolve the DoH/DoT server hostnames.
+• «Query timeout» — how long to wait for a response.
+• «Check server» — checks whether a typed server responds.
 
-str_tutorial_tab_tg_title=📱 Telegram proxy tab
+str_tutorial_tab_tg_title=Telegram proxy tab
 str_tutorial_tab_tg_description=A local proxy server to bypass Telegram blocking.
 
 It is TgWsProxy software adapted for Unblock.
 The proxy works only locally on your device and does not connect to external servers.
-After enabling it, click «🔗 Connect proxy to Telegram» — the proxy will be set up automatically in the Telegram app.
+After enabling it, click «Connect proxy to Telegram» — the proxy will be set up automatically in the Telegram app.
 
-If the automatic setup did not open Telegram, click «📋 Copy link» — the proxy link goes to the clipboard: paste it into Telegram's Saved Messages and tap it.
-«🌐 Host», «🔌 Port» and Telegram datacenter IPs; «💾 Apply settings» restarts the proxy with the new parameters.
+If the automatic setup did not open Telegram, click «Copy link» — the proxy link goes to the clipboard: paste it into Telegram's Saved Messages and tap it.
+«Host», «Port» and Telegram datacenter IPs; «Apply settings» restarts the proxy with the new parameters.
 
-str_tutorial_tab_about_title=ℹ️ About tab
+str_tutorial_tab_about_title=About tab
 str_tutorial_tab_about_description=What Unblock is, its version and support links.
 Here you can open the project on GitHub, join Telegram, report a problem or check for updates.
 
-str_tutorial_troubleshoot_title=🛠️ If something is not working
+str_tutorial_troubleshoot_title=If something is not working
 str_tutorial_troubleshoot_description=Check in order:
 
 1. Do you have internet access — the Unblock tab will show a warning if there is no network.
 2. Are the required services enabled on the Zapret tab.
 3. Is the bypass service running (the «▶ Start Zapret» button).
-4. Run «🧪 Test» — if domains are unavailable, run «⚙️ Auto-config Zapret» again or choose another config manually.
+4. Run «Test» — if domains are unavailable, run «Auto-config Zapret» again or choose another config manually.
 5. Check for conflicting services — Unblock will warn you about them at startup.
 
 If your ISP uses whitelists, Unblock cannot bypass such restrictions — use a VPN in that case.
 
-str_tutorial_maintenance_title=🧹 Maintenance
-str_tutorial_maintenance_description=• «🔄 Check for updates at startup» — automatic check for new Unblock versions.
-• «🔍 Check for updates» — manual update check.
-• «🗑 Uninstall Unblock» — full removal of the application: stops services, restores system settings and resets parameters.
+str_tutorial_maintenance_title=Maintenance
+str_tutorial_maintenance_description=• «Check for updates at startup» — automatic check for new Unblock versions.
+• «Check for updates» — manual update check.
+• «Uninstall Unblock» — full removal of the application: stops services, restores system settings and resets parameters.
 • The «About» tab — support and feedback links, version and update check.
 
 // Tutorial tour
-str_tutorial_tour_start_title=🎓 Interactive tutorial
+str_tutorial_tour_start_title=Interactive tutorial
 str_tutorial_tour_start_description=Take a short tour of the Unblock interface. We'll show what each element does and how to use it.
 str_tutorial_tour_start_button=▶ Start tutorial
 
-str_tour_intro_title=👋 Welcome to Unblock!
+str_tour_intro_title=Welcome to Unblock!
 str_tour_intro_description=This is an interactive tour of the application interface.
 We'll go through all the tabs and show what each element does.
 Click «Next» to move forward. You can click «Skip» at any time.
@@ -545,111 +539,111 @@ Remember: all enabled services run in the background, and Unblock is just a mana
 
 str_tour_start_button_title=▶ Start Zapret
 str_tour_start_button_description=Starts the DPI blocking bypass service.
-If the service is already running, the button becomes «🔄 Restart Zapret».
+If the service is already running, the button becomes «Restart Zapret».
 
-str_tour_auto_config_title=⚙️ Auto-config Zapret
+str_tour_auto_config_title=Auto-config Zapret
 str_tour_auto_config_description=Automatically selects a working bypass configuration.
 The program tries strategies, checks resource availability and stops on a working one.
 
 Be prepared: the process can take a very long time. Zapret in Unblock's implementation tries hundreds of bypass strategies in real time. When a potentially working strategy appears, Zapret2 must verify it through the zapret-helper assistant to confirm the selected strategy actually works. Classic Zapret verifies strategies with a plain request, no helper.
 The process continues until all strategies in the rotation are exhausted or until all tested domains are declared fully functional. This is a huge price for high accuracy.
 
-str_tour_engine_title=🧠 Bypass engine
+str_tour_engine_title=Bypass engine
 str_tour_engine_description=Two bypass technologies in one tab: Zapret2 with adaptive rotation and helper, and classic Zapret with static strategies.
 Only one runs at a time: starting one stops the other, and the program will honestly warn you about it.
 
-str_tour_version_strategy_title=📚 Strategy list version
+str_tour_version_strategy_title=Strategy list version
 str_tour_version_strategy_description=Choose current or legacy strategies.
 Current is recommended — they are updated and contain more working configurations.
 
-str_tour_config_title=📂 Select configuration
+str_tour_config_title=Select configuration
 str_tour_config_description=Manual choice of the bypass strategy file.
 Useful if auto-config did not help or you know a suitable config.
 
-str_tour_services_title=🔓 Services list
+str_tour_services_title=Services list
 str_tour_services_description=Enable bypass for specific services: YouTube, Discord, Cloudflare, Instagram, Facebook, X.com, torrent trackers, online games, Tor, Speedtest, Amazon.
-«🌐 TLD filtering» applies bypass to all domain zones from the list.
+«TLD filtering» applies bypass to all domain zones from the list.
 Enable only the services you need.
 
-str_tour_testing_title=🧪 Test
+str_tour_testing_title=Test
 str_tour_testing_description=Checks domain availability.
 If Zapret2 is running — the test goes through the selected configuration with zapret-helper coordination, otherwise (everything stopped or classic Zapret running) — directly, a regular test.
 The result is shown in a separate window.
 
 Testing can be extremely slow: when a potentially working strategy appears, Zapret2 verifies it through the zapret-helper assistant to make sure it really works. The check continues until all strategies in the rotation are exhausted or until all domains are declared fully functional. This is a huge price for high accuracy.
 
-str_tour_show_console_title=📟 Show console
+str_tour_show_console_title=Show console
 str_tour_show_console_description=Opens a window with Unblock logs for debugging.
 
-str_tour_testing_startup_title=🧪 Test at startup
+str_tour_testing_startup_title=Test at startup
 str_tour_testing_startup_description=Automatically checks site availability right after the application starts.
 Results are shown as a list on the main tab.
 
 str_tour_stop_all_title=⏹ Stop all Services
 str_tour_stop_all_description=Stops all active services at once: Zapret, the DNS proxy and the Telegram proxy.
 
-str_tour_proxy_tg_title=📱 Proxy for Telegram
+str_tour_proxy_tg_title=Proxy for Telegram
 str_tour_proxy_tg_description=Creates a local proxy server on your device to bypass Telegram blocking.
 It is TgWsProxy software adapted for Unblock.
 Works only locally, without external servers.
 
-str_tour_proxy_link_title=🔗 Connect proxy to Telegram
+str_tour_proxy_link_title=Connect proxy to Telegram
 str_tour_proxy_link_description=Automatically sets up the proxy in the Telegram app.
 
-str_tour_proxy_apply_title=💾 Apply settings
+str_tour_proxy_apply_title=Apply settings
 str_tour_proxy_apply_description=Restarts the proxy with changed settings: stops the service, applies new parameters (host, port, datacenters, Cloudflare domain) and starts it again.
 
-str_tour_remove_app_title=🗑 Uninstall Unblock
+str_tour_remove_app_title=Uninstall Unblock
 str_tour_remove_app_description=Full removal of the application: stops services, restores system settings and resets parameters.
 The process is irreversible — be careful.
 
 str_tasks_indicator_title=⚙ Background ({})
 str_tasks_window_title=⚙ Background tasks
-str_task_check_update_title=🔍 Checking for updates
+str_task_check_update_title=Checking for updates
 str_task_conflict_service_title=⚠ Scanning for conflicting services
 str_tour_tasks_title=⚙ Background tasks
 str_tour_tasks_description=Indicator of quiet background tasks in the screen corner. Visible only while something is running. Click to see the list with progress bars.
 
-str_tour_fake_bin_title=🎭 Fake profile
+str_tour_fake_bin_title=Fake profile
 str_tour_fake_bin_description=Classic Zapret only: picks the fake-packet profile (which ClientHello and SNI go into the strategies). The list depends on the selected config.
 
 str_tour_stop_title=⏹ Stop Zapret
 str_tour_stop_description=Stops the running bypass service.
 
-str_tour_engine_rate_title=📊 Engine status
+str_tour_engine_rate_title=Engine status
 str_tour_engine_rate_description=Shows which engine is running and the live traffic rate through Zapret.
 
-str_tour_custom_lists_title=📝 Custom lists
+str_tour_custom_lists_title=Custom lists
 str_tour_custom_lists_description=Manual lists: extra hosts to bypass, IP sets, and exclusion lists (domains and IPs that go direct).
 
-str_tour_helper_summary_title=📈 Config effectiveness
+str_tour_helper_summary_title=Config effectiveness
 str_tour_helper_summary_description=Zapret2 only: the config effectiveness — the share of working hosts among the judged ones (valid / judged). Updates live during auto-config and testing.
 
-str_tour_helper_settings_title=⚙️ Helper settings
+str_tour_helper_settings_title=Helper settings
 str_tour_helper_settings_description=Zapret2 helper runtime: worker pool size, recheck interval, and error progress/recheck timings. Applied to the running helper right away.
 
-str_tour_keep_size_title=🖥 Same window size on all monitors
+str_tour_keep_size_title=Same window size on all monitors
 str_tour_keep_size_description=Keeps the same physical window size on monitors with different scaling. Applies after a restart.
 
-str_tour_dns_proxy_title=🔒 DNS proxy
+str_tour_dns_proxy_title=DNS proxy
 str_tour_dns_proxy_description=Local encrypted DNS (DoH/DoT) proxy: all resolution bypasses the ISP. Enabling it also adds Unblock's own domain-to-IP mappings to the hosts file.
 
-str_tour_dns_servers_title=🌐 DNS servers
+str_tour_dns_servers_title=DNS servers
 str_tour_dns_servers_description=Upstream resolvers: the first is primary, the rest are fallbacks. Plain DNS, DoH and DoT addresses are supported.
 
-str_tour_dns_bootstrap_title=🧩 Bootstrap
+str_tour_dns_bootstrap_title=Bootstrap
 str_tour_dns_bootstrap_description=Plain DNS used only to resolve the hostname of DoH/DoT servers. Editable in case the ISP blocks the defaults.
 
-str_tour_dns_timeout_title=⏱️ Query timeout
+str_tour_dns_timeout_title=Query timeout
 str_tour_dns_timeout_description=How long to wait for an upstream response, in seconds.
 
-str_tour_dns_test_title=🧪 Check server
+str_tour_dns_test_title=Check server
 str_tour_dns_test_description=Checks whether the typed DNS server responds. The result opens in a separate window.
 
-str_tour_proxy_copy_title=📋 Copy link
+str_tour_proxy_copy_title=Copy link
 str_tour_proxy_copy_description=Copies the proxy link to the clipboard: paste it into Telegram's Saved Messages and tap it if the automatic setup did not open Telegram.
 
-str_tour_proxy_settings_title=🌐 Host
+str_tour_proxy_settings_title=Host
 str_tour_proxy_settings_description=Host, port and Telegram datacenter IPs. «Apply» restarts the proxy with the new parameters.
 
 // Tutorial tour buttons
@@ -755,6 +749,11 @@ str_diag_check_registration_ok=The registered path matches the program folder
 str_diag_check_registration_mismatch=The service is registered under another path: {}
 str_diag_check_service_disabled=The start type of the service is disabled
 str_diag_check_service_disabled_error=The start was refused: the service is disabled in the system (1058)
+str_diag_check_service_delete_pending=The service is marked for deletion (1072)
+str_diag_verdict_delete_pending=The service is marked for deletion
+str_diag_summary_delete_pending=The service is stuck in the delete-pending state from a previous install or uninstall: Windows still holds it and refuses to start or reconfigure it.
+str_diag_rec_delete_pending_1=Close the application completely and reboot — that completes the service deletion.
+str_diag_rec_delete_pending_2=If that does not help, run sc delete {} from an administrator console, reboot, and start unblock again.
 str_diag_check_driver_ok=The WinDivert driver is registered and running
 str_diag_check_driver_stopped=The WinDivert driver is registered but not running
 str_diag_check_driver_absent=The WinDivert driver is not registered
@@ -807,3 +806,255 @@ str_diag_rec_probe_ok_1=The binary works, so check rights, antivirus and conflic
 str_diag_rec_probe_ok_2=If the service still dies after that, attach this report to an issue.
 str_diag_rec_unknown_1=Attach this report to your request: it contains the codes, the paths and the log excerpts.
 str_diag_rec_unknown_2=Check the full application log: logs/log.txt.
+
+// Topbar status pills (Zapret / DNS / Telegram)
+str_pill_engine_running=Zapret: running
+str_pill_engine_stopped=Zapret: stopped
+str_pill_engine_vpn_paused=Zapret: paused, VPN active
+str_pill_dns_running=DNS: running
+str_pill_dns_stopped=DNS: off
+str_pill_dns_vpn_paused=DNS: running, not applied
+str_pill_tg_running=Telegram: proxy on
+str_pill_tg_stopped=Telegram: proxy off
+
+// Zapret cards + in-card service progress
+str_card_engine_title=Engine and configuration
+str_card_autopick_title=Configuration auto-pick
+str_card_lists_title=Custom lists
+str_card_helper_title=Helper
+str_progress_stage_service=Checking the service
+str_progress_stage_start=Starting the service
+str_progress_stage_wait=Waiting for readiness
+str_progress_stage_stop=Stopping the service
+str_progress_stage_wait_stop=Waiting for the stop
+str_progress_error=The service operation failed. Win32 code: {}. Process exit code: {}. Lifetime: {} ms.
+
+// Telegram toggle button
+str_button_proxy_tg_enable=Enable proxy
+str_button_proxy_tg_disable=Disable proxy
+
+// Strategy ladder
+str_card_ladder_title=Strategy ladder
+str_ladder_empty=no confirmed hosts
+
+// Autopick card
+str_pick_expected=Expected hosts: {}
+str_pick_running=The scan runs in the background and does not block the window. If the service does not come up, the scan stops.
+str_pick_stage_change=Switching the config
+str_pick_stage_probe=Probing the config
+str_pick_counters=valid {} · checking {} · errors {} · exhausted {}
+str_pick_verdict_won=Config picked: {} · set {}
+str_pick_verdict_fail=Every config was tried, none stayed under the threshold
+str_pick_verdict_cancelled=The scan was cancelled
+str_b_cancel_auto_config_zapret=Cancel auto-pick
+
+// Concept Zapret tab
+str_zapret_view_lead=Bypass engine, service list and strategies — all on one screen.
+str_zapret_hero_lead=The helper pushes traffic through the hosts, Lua judges packet evidence and picks the strategy number inside the current config.
+str_zapret_hero_hint=Effectiveness is the share of live hosts for the current config. Hosts use different strategies, so a config counts as active when it holds the majority.
+str_zapret_fact_config=Config
+str_zapret_fact_version=Strategy set
+str_zapret_fact_best=Best in use
+str_zapret_metric_uptime=Running for
+str_zapret_metric_hosts=Hosts
+str_zapret_metric_hosts_alive= / {} live
+str_zapret_metric_engine=Bypass engine
+str_zapret_engine_wrapper=SvcHost wrapper
+str_zapret_spark_ping=latency
+str_zapret_spark_nodata=no data
+str_zapret_nodata=no data
+str_zapret_kbps=KB/s
+str_zapret_speed_unknown=speed not measured
+str_zapret_ladder_hosts={} hosts
+str_zapret_service_hosts_1={} host
+str_zapret_service_hosts_2={} hosts
+str_zapret_service_hosts_5={} hosts
+str_helper_pool_label=Run pool {}–{}
+str_helper_recheck_min_label=Recheck dead, min {}–{}
+str_helper_errors_progress_min_label=Error progress, min {}–{}
+str_helper_errors_recheck_sec_label=Error recheck, sec {}–{}
+str_mode_simple=Simple
+str_mode_expert=Expert
+str_zapret_reveal=Details and telemetry
+str_simple_engine_ok_title=Bypass is working
+str_simple_engine_ok_desc=Traffic goes through the engine: {} of {} hosts confirmed.
+str_simple_engine_off_title=Engine stopped
+str_simple_engine_off_desc=Start the engine on the Zapret tab.
+str_simple_engine_paused_title=Engine paused
+str_simple_engine_paused_desc=A VPN tunnel is up: the engine is stopped and will come back on its own.
+str_simple_helper_ok_title=Helper is online
+str_simple_helper_ok_desc=Runs probes and reports host verdicts.
+str_simple_helper_off_title=Helper is silent
+str_simple_helper_off_desc=No fresh verdicts - check the helper service.
+str_simple_helper_paused_title=Helper paused
+str_simple_helper_paused_desc=Probes are paused together with the engine.
+str_simple_dns_on_title=DNS proxy is on
+str_simple_dns_on_desc=Returns honest DNS answers and handles ISP spoofing.
+str_simple_dns_off_title=DNS proxy is off
+str_simple_dns_off_desc=Recommended to keep it on.
+str_zapret_ladder_chip=sorted by weight, then coverage
+str_zapret_lists_chip=applied together with the services above
+str_zapret_helper_chip=settings go over IPC, no restart
+str_zapret_services_count={} of {} enabled
+str_zapret_cfg_hint=The config applies at once; the strategy set — after the engine restarts.
+str_helper_kv_queued=Queued
+str_helper_kv_valid=Valid
+str_helper_kv_error=Errors
+str_helper_kv_exhausted=Exhausted
+str_helper_kv_unjudged=No verdict
+str_pick_expected_label=Expected hosts
+str_pick_expected_note=from the enabled services; at zero the run will not start
+str_pick_config_none=config not changed
+str_pick_config_current={} • set {}
+str_pick_verdict_idle=The sweep runs in the background and does not block the window. If the service fails to start, the run stops instead of cycling configs blindly.
+str_pick_status_wait=waiting
+str_pick_status_run=picking
+str_pick_status_done=done
+str_pick_status_fail=error
+str_pick_status_cancelled=cancelled
+str_card_log_title=Live log
+str_card_log_note=zapret + zapret_helper only
+str_zapret_log_clear=Clear
+str_zapret_list_hosts=My hosts
+str_zapret_list_hosts_note=bypass, like the services
+str_zapret_list_ipset=My IP-set
+str_zapret_list_ipset_note=addresses and subnets to bypass
+str_zapret_list_dex=Domain exclusions
+str_zapret_list_dex_note=leave alone
+str_zapret_list_iex=IP exclusions
+str_zapret_list_iex_note=leave alone
+str_card_service_info_title=Service and driver
+str_card_service_info_chip=for diagnostics
+str_service_info_service=Service
+str_service_info_binary=Binary
+str_service_info_driver=Driver
+str_service_info_report=Last failure report
+str_service_info_wrapper=SvcHost.exe wrapper
+str_service_info_driver_present=installed
+str_service_info_driver_missing=not found
+str_service_info_report_none=none
+str_helper_apply=Apply
+
+// Concept verdicts page
+str_h2_verdicts=Host verdicts
+str_verdicts_lead=What the helper and Lua think about each host. It shows whether the selected build works before you notice it in a video.
+str_verdict_filter_placeholder=Filter by host…
+str_verdict_report=Send report
+str_card_maintenance_title=Maintenance
+str_card_maintenance_chip=app section, not from the mock
+str_verdict_banner_note=This attempt's verdict: config {} holds {} of {} hosts. Dead {} ({}%) — {} errors and {} exhausted, {} more checking.
+str_verdict_banner_ok=The autopick threshold (dead ≤10%) is met, no need to change the config.
+str_verdict_banner_bad=The autopick threshold (dead ≤10%) is not met — the config should be changed.
+
+// Concept DNS page
+str_dns_lead=A separate unblock_dns service with no window. It returns honest DNS answers: regional blocks and ISP DNS spoofing are its job, not zapret's.
+str_dns_servers_title=DNS servers
+str_dns_servers_chip=first is primary, the rest fallbacks
+str_dns_servers_hint=The whole list is editable: your own servers replace the presets. The order is the priority — the first resolver is primary.
+str_dns_add_button=Add
+str_dns_add_placeholder=https://dns.example/dns-query · tls://dns.example · 1.2.3.4
+str_dns_bootstrap_title=Shared bootstrap
+str_dns_bootstrap_sub=Plain DNS used to resolve the DoH/DoT servers' own names. Change it if the ISP blocks the defaults.
+str_dns_bootstrap_placeholder=1.1.1.1, 8.8.8.8, 9.9.9.9, 77.88.8.8
+str_dns_q=Queries
+str_dns_cache=From cache
+str_dns_err=Errors
+str_dns_adapters=Adapters
+str_dns_adapters_system=system
+str_dns_test_placeholder=https://dns.example/dns-query
+str_dns_test_hint=The check sends a real request to the server and shows the answer or the error.
+str_dns_note=Keep DNS on for its own sake: resolvers like GeoHide return addresses for the right region — that is how Proton and Twitch open, with no zapret lists for them. Under a VPN the service pauses and returns the adapters to the system.
+str_b_dns_enable=Enable DNS
+str_b_dns_disable=Disable DNS
+str_dns_pill_stopped=off
+str_dns_pill_running=running
+str_dns_pill_paused=paused
+str_dns_pill_issue=error
+
+// Concept Telegram page
+str_tg_lead=Local WS proxy for desktop Telegram: started as a service, runs with no window and hands you a ready-to-use link.
+str_card_tg_proxy_sub=A local proxy for desktop Telegram when the ISP cuts its connections. Runs as a windowless service.
+str_card_tg_settings_chip=applying restarts the service
+str_tg_link_label=Telegram link
+str_tg_link_note=You can paste the link into Telegram's Saved Messages and tap it. The secret comes from configs/tg_proxy.config and is not edited here.
+str_tg_settings_note=Applying stops the service, saves the values and starts it again. Reset does not touch the switch: the service restarts only if it was already running.
+str_tg_host=Host
+str_tg_port=Port
+str_tg_dc_ip=DC IP {}
+str_tg_pill_off=off
+str_tg_pill_on=running
+str_tg_pill_issue=error
+
+// Concept tutorial page
+str_tutorial_lead=Four steps to bring the bypass up without reading the whole manual.
+str_tutorial_step1_title=Pick the services
+str_tutorial_step1_desc=On the Zapret tab, enable what you use: YouTube, Discord, Instagram and so on. Host lists load themselves.
+str_tutorial_step2_title=Start the engine
+str_tutorial_step2_desc=One button — the service comes up and keeps running windowless. The status is shown in the header.
+str_tutorial_step3_title=Enable DNS
+str_tutorial_step3_desc=It handles regional blocks and DNS spoofing. Keep it on even if zapret already copes.
+str_tutorial_step4_title=Didn't help — autopick
+str_tutorial_step4_desc=It will try the configs and stop at the one with fewer than 10% dead hosts. If the service fails to start, it says so honestly instead of spinning.
+
+// Concept about page + changelog
+str_about_lead=Unblock — DPI bypass for Windows: zapret engines, a DNS proxy and a Telegram proxy in one app.
+str_about_version=Version
+str_about_engines=Engines
+str_about_ui=Interface
+str_link_to_tutorial=Tutorial
+str_about_new_refresh=Refresh
+str_about_new_open=Open the release on GitHub
+str_about_new_loading=updating…
+str_about_new_none=no data
+str_about_new_fresh=data from {}
+str_task_changelog_title=Refreshing the changelog
+
+// DNS / Telegram cards
+str_card_dns_state_title=Service state
+str_card_dns_bootstrap_title=Shared bootstrap
+str_card_dns_test_title=Server check
+str_dns_counters=Queries: {} · From cache: {} · Errors: {}
+str_card_tg_proxy_title=Proxy
+str_card_tg_settings_title=Settings
+
+// Verdicts board + orb
+str_card_unblock_settings_title=Settings
+str_verdict_col_valid=Valid
+str_verdict_col_check=Checking
+str_verdict_col_err=Errors
+str_verdict_col_ex=Exhausted
+str_verdict_banner=alive {} · dead {} · checking {}
+str_verdict_legend_valid={}% valid · {}
+str_verdict_legend_check={} checking
+str_verdict_legend_err={} errors
+str_verdict_legend_ex={} exhausted
+str_verdict_empty=nothing found
+str_verdict_banner_paused=Verdicts are paused: a VPN tunnel is up, the helper and Lua collect no verdicts.
+str_verdict_banner_stopped=The engine is stopped - there are no verdicts yet.
+str_verdict_paused=paused
+str_verdict_nodata=no data
+str_verdict_more=Show more ({} of {})
+str_verdict_note_valid=VALID · {}
+str_verdict_note_err=ERR · {}
+str_verdict_note_ex=EXHAUSTED · {}
+str_verdict_hosts=Hosts {} / {} alive
+str_verdict_filter_title=Host filter
+str_verdict_filter_description=Show only hosts containing the typed text.
+str_orb_meta=effectiveness
+str_orb_state_ok=WORKING
+str_orb_state_weak=WEAK
+str_orb_state_bad=PROBLEMS
+str_orb_state_none=NO DATA
+str_orb_state_paused=PAUSED
+
+// About cards
+str_card_about_title=About
+str_card_about_new_title=What's new
+str_card_about_new_text=The changelog and version history live in the GitHub Releases section.
+
+// Throughput spark
+str_spark_down=download
+str_spark_up=upload
+str_spark_unit=Mbps
+str_spark_now=now
+str_spark_seconds_ago=-{} s

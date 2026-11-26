@@ -16,6 +16,7 @@ export class EditableList final : public BaseElement
 {
 	ui::dom::Element _list;
 	ui::dom::Element _input;
+	ui::dom::Element _count;
 
 	std::vector<std::string>				_items;
 	std::function<bool(const std::string&)> _validator;
@@ -31,7 +32,12 @@ public:
 	void addEventClick(std::function<bool(JSArgs)>&& callback)							= delete;
 	void create(std::string_view selector, Localization::Str title, bool first = false) = delete;
 
-	void create(std::string_view selector, Localization::Str title, std::string description = {}, std::string placeholder = {}, bool first = false);
+	/** note: short inline hint under the title (.list-note); description keeps
+	 *  the hover pop-up. */
+	void create(
+		std::string_view selector, Localization::Str title, std::string description = {}, std::string placeholder = {}, std::string note = {},
+		bool first = false
+	);
 
 	void setValidator(std::function<bool(const std::string&)> validator);
 

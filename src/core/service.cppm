@@ -34,6 +34,30 @@ export struct ServiceFailure
 	[[nodiscard]] bool valid() const;
 };
 
+/** Progress of a start/stop attempt, reported through the optional callback
+ *  set with Service::setProgressCallback(). A stage with error=true carries
+ *  the win32/exit codes and lived_ms of the recorded failure. */
+export struct ServiceProgress
+{
+	enum class Stage : u8
+	{
+		Open,			// opening / finding the service
+		Create,			// creating or re-configuring the service
+		Start,			// StartService was issued
+		WaitRunning,	// waiting for SERVICE_RUNNING
+		Stop,			// stop control was issued
+		WaitStopped,	// waiting for SERVICE_STOPPED
+		Done,			// the operation finished
+	};
+
+	Stage stage{ Stage::Open };
+	bool  error{ false };
+	u32	  win32_error{ 0 };
+	u32	  win32_exit_code{ 0 };
+	u32	  specific_exit_code{ 0 };
+	u64	  lived_ms{ 0 };
+};
+
 export class Service final
 {
 public:
@@ -77,7 +101,8 @@ public:
 		_dw_wait_time(other._dw_wait_time),
 		_last_failure(std::move(other._last_failure)),
 		_was_created(other._was_created),
-		_start_tick_ms(other._start_tick_ms)
+		_start_tick_ms(other._start_tick_ms),
+		_progress(std::move(other._progress))
 	{
 	}
 	~Service();
@@ -97,6 +122,13 @@ public:
 
 	[[nodiscard]] std::vector<std::string> getArgs();
 	[[nodiscard]] std::filesystem::path	   getFilePath() const;
+
+	/** Optional progress callback, invoked on the calling (worker) thread at
+	 *  every start/stop stage. An empty callback leaves the behaviour
+	 *  unchanged. The callback runs while the service lock is held, so it
+	 *  must not call back into this Service. */
+	using ProgressCallback = std::function<void(const ServiceProgress&)>;
+	void setProgressCallback(ProgressCallback callback);
 
 	void create();
 	void start();
@@ -125,6 +157,7 @@ private:
 	StartOutcome _waitStarted();
 	void		 _recordFailure(ServiceFailure::Stage stage, u32 win32_error);
 	void		 _refreshCachedRunning();
+	void		 _report(ServiceProgress::Stage stage, bool error = false);
 
 	CriticalSection _lock{};
 
@@ -146,9 +179,10 @@ private:
 	ULONGLONG _dw_start_time{ 0 };
 	ULONGLONG _dw_wait_time{ 0 };
 
-	ServiceFailure _last_failure{};
-	bool		   _was_created{ false };
-	u64			   _start_tick_ms{ 0 };
+	ServiceFailure	 _last_failure{};
+	bool			 _was_created{ false };
+	u64				 _start_tick_ms{ 0 };
+	ProgressCallback _progress{};
 
 	static constexpr DWORD	c_dw_timeout_ms	   = 30'000;
 	// Status polling is a local, cheap SCM query. A service may advertise a

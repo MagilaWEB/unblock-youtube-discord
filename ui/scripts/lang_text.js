@@ -10,9 +10,12 @@ if (RUN_CPP) {
             element.textContent = element.innerHTML;
         }
 
-        // About tab: show the app version injected by C++ (window.VERSION_APP).
-        const version = document.getElementById("about_version_value");
-        if (version && window.VERSION_APP)
-            version.textContent = "v" + window.VERSION_APP;
+        // About tab + topbar brand: show the app version injected by C++ (window.VERSION_APP).
+        if (window.VERSION_APP) {
+            const version = document.getElementById("about_version_value");
+            if (version) version.textContent = "v" + window.VERSION_APP;
+            const brand = document.getElementById("brand_version_value");
+            if (brand) brand.textContent = "v" + window.VERSION_APP;
+        }
     })();
 }

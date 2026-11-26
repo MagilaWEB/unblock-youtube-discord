@@ -22,6 +22,11 @@ namespace
 	// turned off in the system.
 	constexpr u32 c_error_service_disabled = 1'058;
 
+	// ERROR_SERVICE_MARKED_FOR_DELETE: a stale registration left pending by a
+	// previous install or uninstall. The SCM refuses both the start and any
+	// config heal until the deletion completes.
+	constexpr u32 c_error_service_marked_for_delete = 1'072;
+
 	std::string localized(pcstr key)
 	{
 		return Localization::Str{ key }();
@@ -259,6 +264,10 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 	// is merely suspicious only fills the checklist.
 	enum class Cause
 	{
+		// A registration stuck in delete-pending outranks everything else: the
+		// SCM refuses to start it and refuses every config heal, so no other
+		// advice applies until the leftover registration is gone.
+		DeletePending,
 		// A disabled start type is a hard blocker: the SCM refuses to start the
 		// service no matter how healthy the binary is. It outranks the probe,
 		// which only proves the image runs outside the SCM, so the structural
@@ -280,30 +289,32 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 	{
 		switch (cause)
 		{
-		case Cause::Disabled:
+		case Cause::DeletePending:
 			return 0;
-		case Cause::Probe:
+		case Cause::Disabled:
 			return 1;
-		case Cause::Scm:
+		case Cause::Probe:
 			return 2;
-		case Cause::ExitCode:
+		case Cause::Scm:
 			return 3;
-		case Cause::Antivirus:
+		case Cause::ExitCode:
 			return 4;
-		case Cause::Registration:
+		case Cause::Antivirus:
 			return 5;
-		case Cause::Driver:
+		case Cause::Registration:
 			return 6;
-		case Cause::Conflict:
+		case Cause::Driver:
 			return 7;
-		case Cause::Rights:
+		case Cause::Conflict:
 			return 8;
-		case Cause::Path:
+		case Cause::Rights:
 			return 9;
-		case Cause::None:
+		case Cause::Path:
 			return 10;
+		case Cause::None:
+			return 11;
 		}
-		return 10;
+		return 11;
 	};
 
 	Cause cause	  = Cause::None;
@@ -551,6 +562,16 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		promote(Cause::Antivirus);
 
 	// --- Registration and driver -------------------------------------------
+	// A registration left pending deletion (a botched uninstall) is the
+	// strongest structural blocker: the SCM refuses the start with 1072 and
+	// refuses every change of the registration, so the user cannot do anything
+	// from services.msc. Only letting the deletion finish helps.
+	if (failure.win32_error == c_error_service_marked_for_delete)
+	{
+		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_delete_pending"));
+		promote(Cause::DeletePending);
+	}
+
 	// A disabled service is a hard blocker, and two things can prove it: the
 	// live start type, or the SCM's own refusal with ERROR_SERVICE_DISABLED.
 	// The error is what remains after our own repair: the start path re-asserts
@@ -688,6 +709,13 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		add_recommendation(localized("str_diag_rec_antivirus_3"));
 		add_recommendation(localized("str_diag_rec_antivirus_4"));
 		add_recommendation(localized("str_diag_rec_antivirus_5"));
+		break;
+
+	case Cause::DeletePending:
+		report.verdict	= localized("str_diag_verdict_delete_pending");
+		report.summary += "\n\n" + localized("str_diag_summary_delete_pending");
+		add_recommendation(localized("str_diag_rec_delete_pending_1"));
+		add_recommendation(utils::format(localized("str_diag_rec_delete_pending_2"), failure.service_name));
 		break;
 
 	case Cause::Disabled:

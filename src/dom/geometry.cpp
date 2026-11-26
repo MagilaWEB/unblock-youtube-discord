@@ -63,6 +63,12 @@ namespace ui::dom
 		}
 	}
 
+	void Element::scrollToBottom()
+	{
+		if (auto* v = view(); v && _h >= 0)
+			v->execute("__dom[{}].scrollTop = __dom[{}].scrollHeight", _h, _h);
+	}
+
 	// --- Measurements (blocking, background only) --------------------------------
 
 	std::optional<Rect> Element::rect() const

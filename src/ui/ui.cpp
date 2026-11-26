@@ -20,7 +20,9 @@ import ui.widget_button;
 import ui.widget_check_box;
 import ui.widget_secondary_window;
 import ui.widget_status;
+import ui.widget_status_pills;
 import unblock;
+import unblock.http_load_content;
 
 Ui::Ui(IEngineAPI* engine) : _engine(engine)
 {
@@ -117,9 +119,20 @@ void Ui::setup(saucer::smartview* view)
 	// repainted by WebView2, so it must be written again once it is visible.
 	view->expose(
 		"CPPActiveTab",
-		[](std::string)
+		[this](std::string tab)
 		{
 			StatusIndicator::repaintAll();
+
+			// The masonry packs to the real card heights; a tab that was hidden
+			// measured as a zero box, so re-pack when Zapret becomes visible.
+			// The expected-host count is re-read too: the service set may have
+			// changed while the tab was away.
+			if (_ui_zapret && tab == "#zapret")
+			{
+				_ui_zapret->requestMasonryPack();
+				_ui_zapret->refreshExpectedHosts();
+			}
+
 			return true;
 		}
 	);
@@ -127,7 +140,14 @@ void Ui::setup(saucer::smartview* view)
 	// Window geometry is persisted by the engine with a debounce — never
 	// run config regex/normalize on the resize hot path (DPI transitions
 	// fire a storm of these while WebView2 recreates its surface).
-	view->parent().on<saucer::window::event::resize>([this](int, int) { _engine->markWindowGeometryDirty(); });
+	view->parent().on<saucer::window::event::resize>(
+		[this](int, int)
+		{
+			_engine->markWindowGeometryDirty();
+			if (_ui_zapret)
+				_ui_zapret->requestMasonryPack();
+		}
+	);
 
 	// Window close — full UI reset (the engine shuts itself down on the last closed window).
 	view->parent().on<saucer::window::event::closed>([this] { _closeWindow(); });
@@ -212,12 +232,102 @@ void Ui::_initComponents()
 		_ui_zapret_helper->initialize();
 	if (_ui_zapret && _ui_zapret_helper)
 		_ui_zapret_helper->setVisible(_ui_zapret->technology() == Technology::Zapret2);
+
+	_initStatusPills();
 }
 
-void Ui::_initializeWindowBase() const
+void Ui::_initStatusPills()
 {
-	_window_wait_start_service->create(Localization::Str{ "str_please_wait" }, "str_window_service_start_wait_description");
-	_window_wait_start_service->setType(SecondaryWindow::Type::Info);
+	_status_pills->create("#status_pills");
+	_status_pills->add("zapret");
+	_status_pills->add("dns");
+	_status_pills->add("telegram");
+}
+
+void Ui::_updateStatusPills()
+{
+	if (!_status_pills->isCreate())
+		return;
+
+	// A VPN pause outranks stopped/running: the helper took the engines down,
+	// not the user. No separate VPN pill — the state changes in place.
+	const bool vpn = _unblock->vpnPaused();
+
+	if (vpn)
+		_status_pills->set("zapret", StatusPills::State::Warn, Localization::Str{ "str_pill_engine_vpn_paused" }());
+	else if (_unblock->runningTechnology().has_value())
+		_status_pills->set("zapret", StatusPills::State::Ok, Localization::Str{ "str_pill_engine_running" }());
+	else
+		_status_pills->set("zapret", StatusPills::State::Off, Localization::Str{ "str_pill_engine_stopped" }());
+
+	if (_unblock->dnsProxy().isRun())
+		_status_pills->set(
+			"dns",
+			vpn ? StatusPills::State::Warn : StatusPills::State::Ok,
+			vpn ? Localization::Str{ "str_pill_dns_vpn_paused" }() : Localization::Str{ "str_pill_dns_running" }()
+		);
+	else
+		_status_pills->set("dns", StatusPills::State::Off, Localization::Str{ "str_pill_dns_stopped" }());
+
+	if (_unblock->tgProxy().isRun())
+		_status_pills->set("telegram", StatusPills::State::Ok, Localization::Str{ "str_pill_tg_running" }());
+	else
+		_status_pills->set("telegram", StatusPills::State::Off, Localization::Str{ "str_pill_tg_stopped" }());
+}
+
+void Ui::_initMode()
+{
+	// The two segmented buttons are static markup; both are wired here (the
+	// click carries no value, so each handler knows its own mode).
+	if (auto simple = ui::dom::querySelector("#mode_simple"); simple.valid())
+		simple.on(
+			ui::dom::Event::Click,
+			[this](std::string, js::Value) -> bool
+			{
+				setMode("simple");
+				return false;
+			},
+			"mode_simple",
+			{ .persist = true }
+		);
+
+	if (auto expert = ui::dom::querySelector("#mode_expert"); expert.valid())
+		expert.on(
+			ui::dom::Event::Click,
+			[this](std::string, js::Value) -> bool
+			{
+				setMode("expert");
+				return false;
+			},
+			"mode_expert",
+			{ .persist = true }
+		);
+
+	// Default is expert; the saved choice wins when present.
+	std::string saved = "expert";
+	if (auto mode = userConfig()->parameterSection<std::string>("UI", "mode"); mode && (*mode == "simple" || *mode == "expert"))
+		saved = *mode;
+
+	setMode(saved);
+}
+
+void Ui::setMode(std::string_view mode)
+{
+	const std::string value = mode == "simple" ? "simple" : "expert";
+
+	ui::dom::body().setAttr("data-mode", value);
+
+	if (auto simple = ui::dom::querySelector("#mode_simple"); simple.valid())
+		value == "simple" ? simple.addClass("active") : simple.removeClass("active");
+
+	if (auto expert = ui::dom::querySelector("#mode_expert"); expert.valid())
+		value == "expert" ? expert.addClass("active") : expert.removeClass("active");
+
+	userConfig()->writeSectionParameter("UI", "mode", value);
+
+	// Card visibility changed: re-pack the masonry on the next tick.
+	if (_ui_zapret)
+		_ui_zapret->requestMasonryPack();
 }
 
 void Ui::_initServiceReport()
@@ -272,13 +382,13 @@ void Ui::initialize()
 	if (_init)
 		return;
 
-	_initializeWindowBase();
 	_initServiceReport();
-
 	_ui_background_tasks->initialize();
 	_initializeAppState();
 	_initComponents();
 	_about();
+	_initMode();
+	_initChangelog();
 	_removeApp();
 
 	_init = true;
@@ -304,9 +414,13 @@ void Ui::update()
 	_ui_zapret_helper->updateExhausted();
 	_ui_zapret_helper->updateUnjudged();
 	_ui_zapret_helper->updateSummary();
+	_ui_zapret_helper->updateLadder();
 	_ui_zapret->updateState();
 	_ui_zapret->updateServices();
 	_ui_zapret_helper->setVisible(_ui_zapret->technology() == Technology::Zapret2);
+	_updateStatusPills();
+	_ui_unblock->updateVerdicts();
+	_ui_unblock->updateProgress();
 
 	// The report window shows up on its own once per report, not on every
 	// tick, whichever page produced the failure.
@@ -318,12 +432,13 @@ void Ui::update()
 	}
 
 	_updateAppProgressWindowInfo();
+	_updateChangelog();
 	_ui_background_tasks->update();
 }
 
 void Ui::_about()
 {
-	_link_to_github->create("#about section .common", "str_link_to_github");
+	_link_to_github->create("#about_actions", "str_link_to_github");
 	_link_to_github->addEventClick(
 		[](JSArgs)
 		{
@@ -334,7 +449,7 @@ void Ui::_about()
 		}
 	);
 
-	_link_to_telegram->create("#about section .common", "str_link_to_telegram");
+	_link_to_telegram->create("#about_actions", "str_link_to_telegram");
 	_link_to_telegram->addEventClick(
 		[](JSArgs)
 		{
@@ -343,7 +458,7 @@ void Ui::_about()
 		}
 	);
 
-	_link_report_issue->create("#about section .common", "str_link_report_issue");
+	_link_report_issue->create("#about_actions", "str_link_report_issue");
 	_link_report_issue->addEventClick(
 		[](JSArgs)
 		{
@@ -354,6 +469,16 @@ void Ui::_about()
 					Debug::openGitHubIssue(title(), reportIssueBody());
 				}
 			);
+			return false;
+		}
+	);
+
+	// "Обучение" — a shortcut to the tutorial tab (menu.js handles the click).
+	_link_to_tutorial->create("#about_actions", "str_link_to_tutorial");
+	_link_to_tutorial->addEventClick(
+		[](JSArgs)
+		{
+			ui::dom::querySelector(".nav a[href=\"#tutorial\"]").click();
 			return false;
 		}
 	);
@@ -372,6 +497,211 @@ void Ui::_about()
 			return false;
 		}
 	);
+}
+
+std::filesystem::path Ui::_changelogCachePath() const
+{
+	return Core::get().currentPath() / "logs" / "changelog.cache";
+}
+
+void Ui::_initChangelog()
+{
+	_changelog_body	  = ui::dom::querySelector("#about_new_body");
+	_changelog_status = ui::dom::querySelector("#about_new_status");
+
+	_changelog_refresh->create("#about_new_buttons", "str_about_new_refresh");
+	_changelog_refresh->addEventClick(
+		[this](JSArgs)
+		{
+			_refreshChangelog();
+			return false;
+		}
+	);
+
+	// Load the cache first: a fresh copy is shown without touching the network.
+	std::ifstream in(_changelogCachePath(), std::ios::binary);
+	if (in)
+	{
+		const std::string text{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+		if (auto parsed = parseChangelogCache(text))
+		{
+			_changelog_entries	= std::move(parsed->second);
+			_changelog_saved_at = parsed->first;
+			_changelog_has_data = !_changelog_entries.empty();
+		}
+	}
+
+	const auto now	 = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+	const bool fresh = _changelog_has_data && now >= _changelog_saved_at && (now - _changelog_saved_at) < c_changelogCacheTtlSeconds;
+
+	_changelog_dirty = true;
+	if (!fresh)
+		_refreshChangelog();
+}
+
+void Ui::_refreshChangelog()
+{
+	if (_changelog_fetching.exchange(true))
+		return;
+
+	_changelog_dirty = true;
+	_ui_background_tasks->start("changelog", "str_task_changelog_title");
+
+	Core::get().addTask(
+		[this]
+		{
+			try
+			{
+				HttpsLoad load{ "https://api.github.com/repos/MagilaWEB/unblock-youtube-discord/releases" };
+				auto	  lines = load.run();
+
+				std::string json;
+				for (const auto& line : lines)
+				{
+					json += line;
+					json += '\n';
+				}
+
+				std::vector<ChangelogEntry> entries;
+				if (load.codeResult() == 200)
+					entries = parseReleases(json, 5);
+
+				std::string cache_text;
+				{
+					std::lock_guard lock{ _changelog_mutex };
+					if (!entries.empty())
+					{
+						_changelog_entries = std::move(entries);
+						_changelog_saved_at =
+							std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+						_changelog_has_data = true;
+						cache_text			= serializeChangelog(_changelog_saved_at, _changelog_entries);
+					}
+					_changelog_dirty = true;
+				}
+
+				if (!cache_text.empty())
+				{
+					std::error_code ec;
+					std::filesystem::create_directories(_changelogCachePath().parent_path(), ec);
+					if (std::ofstream out{ _changelogCachePath(), std::ios::binary | std::ios::trunc })
+						out << cache_text;
+				}
+			}
+			catch (const std::exception& e)
+			{
+				Debug::warning("Changelog refresh failed: {}", e.what());
+			}
+			catch (...)
+			{
+				Debug::warning("Changelog refresh failed with an unknown error.");
+			}
+
+			// Release the slot no matter how the load ended: otherwise the pool
+			// task sticks forever and the refresh button stays dead.
+			_ui_background_tasks->finish("changelog");
+			_changelog_fetching = false;
+		}
+	);
+}
+
+void Ui::_updateChangelog()
+{
+	if (!_changelog_dirty)
+		return;
+
+	_changelog_dirty = false;
+
+	std::vector<ChangelogEntry> entries;
+	{
+		std::lock_guard lock{ _changelog_mutex };
+		entries = _changelog_entries;
+	}
+
+	if (_changelog_body.valid())
+	{
+		_changelog_body.html("");
+		if (entries.empty())
+		{
+			auto empty = ui::dom::create("p");
+			empty.addClass("meta").text(Localization::Str{ "str_about_new_none" }());
+			_changelog_body.append(empty);
+		}
+		else
+		{
+			for (const auto& entry : entries)
+			{
+				auto release = ui::dom::create("div");
+				release.addClass("release");
+
+				// The card shows the whole release note, but the details live on
+				// GitHub (assets, links, comments) - a click opens that page.
+				if (!entry.tag.empty())
+				{
+					const std::string url = "https://github.com/MagilaWEB/unblock-youtube-discord/releases/tag/" + entry.tag;
+					release.addClass("release-link").setAttr("title", Localization::Str{ "str_about_new_open" }());
+					release.on(
+						ui::dom::Event::Click,
+						[url](std::string, js::Value) -> bool
+						{
+							// A separate task: the browser is launched on a worker,
+							// the click handler only returns.
+							Core::get().addTask([url] { ShellExecuteA(nullptr, "open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL); });
+							return false;
+						},
+						"release",
+						{ .persist = true }
+					);
+				}
+
+				auto head = ui::dom::create("div");
+				head.addClass("release-head");
+
+				auto name = ui::dom::create("span");
+				name.addClass("release-name").text(entry.name.empty() ? entry.tag : entry.name);
+				head.append(name);
+
+				if (!entry.tag.empty())
+				{
+					auto tag = ui::dom::create("span");
+					tag.addClass("release-tag").text(entry.tag);
+					head.append(tag);
+				}
+
+				if (!entry.date.empty())
+				{
+					auto date = ui::dom::create("span");
+					date.addClass("release-date").text(entry.date.substr(0, 10));
+					head.append(date);
+				}
+
+				release.append(head);
+
+				if (!entry.body.empty())
+				{
+					auto body = ui::dom::create("p");
+					body.addClass("release-body").text(entry.body);
+					release.append(body);
+				}
+
+				_changelog_body.append(release);
+			}
+		}
+	}
+
+	if (_changelog_status.valid())
+	{
+		std::string status;
+		if (!entries.empty() && !entries.front().date.empty())
+			status = Localization::Str{ "str_about_new_fresh", entries.front().date.substr(0, 10) }();
+		else if (_changelog_fetching.load())
+			status = Localization::Str{ "str_about_new_loading" }();
+		else
+			status = Localization::Str{ "str_about_new_none" }();
+
+		_changelog_status.html("");
+		_changelog_status.text(status);
+	}
 }
 
 void Ui::_checkConflictService()

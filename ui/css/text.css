@@ -2,8 +2,8 @@
     display: none;
     align-items: center;
     width: 100%;
-    margin: 0 0 0.8em 0;
-    padding: 0.4vw 0.6vw;
+    margin: 0 0 8px 0;
+    padding: 8px 10px;
     border-radius: 6px;
     background-color: rgba(32, 35, 50, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.10);
@@ -16,13 +16,13 @@
 .text_line_value {
     display: inline-block;
     color: #e8e8e8;
-    font-size: 1.3vw;
-    text-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
+    font-size: 12.5px;
+    text-shadow: none;
 }
 
 .about_version {
     color: #aab2c8;
-    font-size: 1.3vw;
+    font-size: 12.5px;
 }
 
 .text_line_flash_a,
@@ -34,18 +34,15 @@
     0% {
         transform: scale(1);
         color: #e8e8e8;
-        text-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
     }
 
     35% {
         transform: scale(1.06);
         color: #8ff0b0;
-        text-shadow: 0 0 12px rgba(120, 255, 170, 0.85);
     }
 
     100% {
         transform: scale(1);
         color: #e8e8e8;
-        text-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
     }
 }

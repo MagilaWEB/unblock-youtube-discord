@@ -33,6 +33,11 @@ std::pair<Input::Types, pcstr> Input::convert_types[]{
 	{	  Input::Types::duration,	"text" },
 };
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wglobal-constructors"
+std::map<std::string, std::vector<std::function<bool(JSArgs)>>> Input::_event_input;	// NOLINT
+#pragma clang diagnostic pop
+
 namespace
 {
 	// Suffix-capable free-text duration ("30sec", "2min", "500ms",
@@ -252,22 +257,33 @@ void Input::create(
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 
 	_root = ui::dom::create("div");
-	_root.addClass("input").show();
+	_root.addClass("fld").show();
 
 	if (first)
 		parent.prepend(_root);
 	else
 		parent.append(_root);
 
+	auto title_el = ui::dom::create("span");
+	title_el.addClass("fk").text(title());
+	_root.append(title_el);
+
+	if (!options.unit.empty())
+	{
+		auto unit_el = ui::dom::create("small");
+		unit_el.text(options.unit);
+		title_el.append(unit_el);
+	}
+
 	_input = ui::dom::create("input");
-	_input.addClass("check");
+	_input.addClass("field");
 
 	// The initial value doubles as the fallback for untouched fields: the
 	// placeholder alone leaves getValue() empty, which would overwrite
 	// configs with empties.
 	_value = value.toString();
 
-	_setPlaceholder(title, type, options);
+	_setPlaceholder(type, options);
 
 	_root.append(_input);
 
@@ -286,14 +302,39 @@ void Input::create(
 
 			_value = value.toString();
 
-			_setPlaceholder(title, type, options);
+			_setPlaceholder(type, options);
 
 			return eventCPP({ std::move(element_name), std::move(value) }, _event_click);
 		},
 		_name
 	);
 
+	// One Input listener owns both inline validation and the change callbacks:
+	// a second listener on the same kind would replace this one in the shim.
+	// It always returns false, so it stays attached for the whole life of the
+	// field (live validation must not stop after the first keystroke).
+	_input.on(
+		ui::dom::Event::Input,
+		[this](std::string element_name, js::Value value) -> bool
+		{
+			const std::string text = value.toString();
+
+			if (_validator)
+			{
+				if (text.empty() || _validator(text))
+					_input.removeClass("input_error_validator");
+				else
+					_input.addClass("input_error_validator");
+			}
+
+			eventCPP({ std::move(element_name), std::move(value) }, _event_input);
+			return false;
+		},
+		_name
+	);
+
 	_event_click[_name].clear();
+	_event_input[_name].clear();
 	_created = true;
 }
 
@@ -305,32 +346,19 @@ void Input::addEventSubmit(std::function<bool(JSArgs)>&& callback)
 	_event_click[_name].push_back(std::move(callback));
 }
 
-void Input::setValidator(std::function<bool(const std::string&)> validator)
+void Input::addEventInput(std::function<bool(JSArgs)>&& callback)
 {
-	_validator = std::move(validator);
-
 	if (!_created)
 		return;
 
-	// Live inline validation: the field flags itself red while a non-empty
-	// value fails the validator, and clears as soon as it passes again.
-	_input.on(
-		ui::dom::Event::Input,
-		[this](std::string, js::Value value) -> bool
-		{
-			if (!_validator)
-				return false;
+	_event_input[_name].push_back(std::move(callback));
+}
 
-			const std::string text = value.toString();
-			if (text.empty() || _validator(text))
-				_input.removeClass("input_error_validator");
-			else
-				_input.addClass("input_error_validator");
-
-			return false;
-		},
-		_name
-	);
+void Input::setValidator(std::function<bool(const std::string&)> validator)
+{
+	// The inline Input listener is registered in create(); only the predicate
+	// changes here.
+	_validator = std::move(validator);
 }
 
 JSValue Input::getValue()
@@ -376,29 +404,12 @@ u32 Input::getValueU32(Types type, u32 default_value, u32 min_value, u32 max_val
 	return parseDurationToUnit(raw, type, std::clamp(default_value, min_value, max_value), min_value, max_value);
 }
 
-void Input::_setPlaceholder(Localization::Str title, Types type, Options options)
+void Input::_setPlaceholder(Types type, Options options)
 {
 	pcstr type_str = "text";
 	for (const auto& [id, str] : convert_types)
 		if (id == type)
 			type_str = str;
-
-	std::string placeholder	 = title();
-	placeholder				+= ": ";
-	placeholder				+= _value;
-	if (!options.unit.empty())
-	{
-		placeholder += " ";
-		placeholder += options.unit;
-	}
-	if (isNumericKind(type))
-	{
-		placeholder += " [";
-		placeholder += std::to_string(options.min);
-		placeholder += "..";
-		placeholder += std::to_string(options.max);
-		placeholder += "]";
-	}
 
 	if (type == Types::ip)
 		_input.setAttr("name", "ip").setAttr("type", "text").setAttr("minlength", "7").setAttr("maxlength", "15").setAttr("size", "15");
@@ -427,5 +438,5 @@ void Input::_setPlaceholder(Localization::Str title, Types type, Options options
 		_input.setAttr("inputmode", "text").setAttr("maxlength", "12").setAttr("pattern", "[0-9]+[.,]?[0-9]*\\s*[A-Za-zА-Яа-яёЁ]*");
 	}
 
-	_input.id(_name).setAttr("placeholder", placeholder);
+	_input.id(_name).setAttr("value", _value);
 }

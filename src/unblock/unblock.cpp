@@ -292,14 +292,6 @@ std::vector<std::pair<std::string, std::string>> Unblock::helperExhaustedHosts()
 	return _helper.exhaustedHosts();
 }
 
-std::vector<std::string> Unblock::helperDnsDeadHosts()
-{
-	// The helper tags a host "dns" when its probe failed on name resolution
-	// (see zapret_helper.cpp), so this is the "DNS gives no address" set.
-	return _helper.exhaustedHosts() | std::views::filter([](const auto& entry) { return entry.second == "dns"; })
-		 | std::views::transform([](const auto& entry) { return entry.first; }) | std::ranges::to<std::vector>();
-}
-
 HelperStats Unblock::helperStats()
 {
 	return _helper.stats();
@@ -352,6 +344,97 @@ ZapretRate Unblock::zapretRateBps()
 	ZapretRate			   out{};
 	out.down = parseRate(text.substr(0, sep));
 	out.up	 = parseRate(text.substr(sep + 1));
+	return out;
+}
+
+std::optional<std::chrono::seconds> Unblock::zapretUptime()
+{
+	if (!_zapret_started || !runningTechnology().has_value())
+		return std::nullopt;
+
+	return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - *_zapret_started);
+}
+
+double Unblock::zapretPingMs()
+{
+	auto& ipc = IPCSignals::get();
+
+	// The helper re-sends while it probes; a stale value is dropped.
+	auto age = ipc.latestAge("zapret_ping");
+	if (!age || *age > std::chrono::seconds{ 15 })
+		return -1.0;
+
+	auto raw = ipc.getLatest("zapret_ping");
+	if (!raw)
+		return -1.0;
+
+	double value{};
+	const auto [ptr, ec] = std::from_chars(raw->data(), raw->data() + raw->size(), value);
+	if (ec != std::errc{} || ptr != raw->data() + raw->size() || value < 0.0)
+		return -1.0;
+
+	return value;
+}
+
+std::map<std::string, StrategyRating> parseStrategyLadder(std::string_view payload)
+{
+	// Payload: "N=w,v;N=w,v;..." (N = strategy number, w = weight, v = B/s).
+	std::map<std::string, StrategyRating> out;
+	for (auto entry : payload | std::views::split(';'))
+	{
+		const std::string_view item{ std::ranges::data(entry), std::ranges::size(entry) };
+		if (item.empty())
+			continue;
+
+		const auto eq = item.find('=');
+		if (eq == std::string_view::npos)
+			continue;
+
+		const auto comma = item.find(',', eq + 1);
+		if (comma == std::string_view::npos)
+			continue;
+
+		unsigned number{};
+		const auto [nptr, ne] = std::from_chars(item.data(), item.data() + eq, number);
+		if (ne != std::errc{} || nptr != item.data() + eq)
+			continue;
+
+		double weight{};
+		double speed{};
+		std::from_chars(item.data() + eq + 1, item.data() + comma, weight);
+		std::from_chars(item.data() + comma + 1, item.data() + item.size(), speed);
+
+		out["strategy_" + std::to_string(number)] = StrategyRating{ weight, speed };
+	}
+
+	return out;
+}
+
+std::map<std::string, StrategyRating> Unblock::zapretLadder()
+{
+	auto& ipc = IPCSignals::get();
+
+	// Lua re-sends the ladder every couple of seconds; drop a stale one.
+	auto age = ipc.latestAge("zapret_ladder");
+	if (!age || *age > std::chrono::seconds{ 30 })
+		return {};
+
+	auto raw = ipc.getLatest("zapret_ladder");
+	if (!raw)
+		return {};
+
+	return parseStrategyLadder(*raw);
+}
+
+std::vector<EngineConsoleLine> Unblock::drainConsole()
+{
+	auto lines = IPCSignals::get().drainConsole();
+
+	std::vector<EngineConsoleLine> out;
+	out.reserve(lines.size());
+	for (auto& line : lines)
+		out.push_back(EngineConsoleLine{ std::move(line.level), std::move(line.text) });
+
 	return out;
 }
 
@@ -464,6 +547,7 @@ void Unblock::removeService()
 	_zapret_helper.remove();
 	_win_divert.remove();
 	_clearVpnPauseSignal();
+	_zapret_started.reset();
 }
 
 void Unblock::_clearVpnPauseSignal()
@@ -486,6 +570,7 @@ void Unblock::stopService()
 	_zapret2_engine->stop();
 	_zapret_helper.stop();
 	_clearVpnPauseSignal();
+	_zapret_started.reset();
 }
 
 void Unblock::pushHelperConfig() const
@@ -536,6 +621,9 @@ void Unblock::startService(Technology technology)
 	_tcpTimestampSync(technology);
 
 	eng.start();
+
+	// Uptime metric: the bypass is up from here.
+	_zapret_started = std::chrono::steady_clock::now();
 
 	_refreshServiceReport(technology);
 

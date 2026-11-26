@@ -129,6 +129,9 @@ export namespace ui::dom
 
 		// --- Tree ---------------------------------------------------------
 		Element&			  append(const Element& child);
+		/// Unlike append(), this always moves an already-attached child, so it
+		/// can reorder a list (a ladder re-ranked by weight, a sorted table).
+		Element&			  appendMove(const Element& child);
 		Element&			  prepend(const Element& child);
 		Element&			  removeChild(const Element& child);
 		Element				  createChild(std::string_view tag);
@@ -171,6 +174,8 @@ export namespace ui::dom
 		void focus();
 		void blur();
 		void scrollIntoView(bool smooth = true);
+		/// Jumps the element's own scroll container to the end (live log tail).
+		void scrollToBottom();
 
 		// --- Geometry ---------------------------------------------------
 		/// Measurement via getBoundingClientRect. nullopt = no view/node.
@@ -197,6 +202,10 @@ export namespace ui::dom
 	// spawn twin nodes or hijack handles.
 	// -------------------------------------------------------------------
 	Element create(std::string_view tag);
+	/** SVG factory: same as create(), but in the SVG namespace, so paths,
+	 *  circles and gradients actually render. document.createElement() makes
+	 *  HTMLUnknownElement out of them. */
+	Element createSvg(std::string_view tag);
 	Element getElementById(std::string_view id);
 	Element querySelector(std::string_view sel);
 	Element queryIn(const Element& parent, std::string_view sel);

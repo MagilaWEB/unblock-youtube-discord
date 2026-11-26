@@ -44,6 +44,7 @@ export using ::CURLE_SSL_CONNECT_ERROR;
 
 export using ::CURLINFO_EFFECTIVE_URL;
 export using ::CURLINFO_RESPONSE_CODE;
+export using ::CURLINFO_STARTTRANSFER_TIME;
 export using ::CURLINFO_TOTAL_TIME;
 
 export using ::CURLOPT_ACCEPT_ENCODING;
@@ -72,10 +73,10 @@ export using ::CURLOPT_XFERINFOFUNCTION;
 // before being dropped and re-declared as constants with the same name and type,
 // so the call sites stay untouched.
 inline constexpr auto ub_curl_global_all = CURL_GLOBAL_ALL;
-inline constexpr auto ub_curl_sslv3_max  = CURL_SSLVERSION_MAX_DEFAULT;
+inline constexpr auto ub_curl_sslv3_max	 = CURL_SSLVERSION_MAX_DEFAULT;
 
 #undef CURL_GLOBAL_ALL
 #undef CURL_SSLVERSION_MAX_DEFAULT
 
-export inline constexpr auto CURL_GLOBAL_ALL             = ub_curl_global_all;
+export inline constexpr auto CURL_GLOBAL_ALL			 = ub_curl_global_all;
 export inline constexpr auto CURL_SSLVERSION_MAX_DEFAULT = ub_curl_sslv3_max;

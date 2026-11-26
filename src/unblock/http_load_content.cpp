@@ -49,13 +49,22 @@ std::vector<std::string> HttpsLoad::run()
 	curl_easy_setopt(_curl, CURLOPT_HTTPGET, 1L);
 	curl_easy_setopt(_curl, CURLOPT_SSL_VERIFYPEER, 0L);
 	curl_easy_setopt(_curl, CURLOPT_TIMEOUT, 20L);
+	// Explicit headers: GitHub's API rejects a request without a User-Agent and
+	// prefers the JSON media type. Harmless for the release-check requests.
+	curl_easy_setopt(_curl, CURLOPT_USERAGENT, "unblock-app");
+	curl_slist* headers = nullptr;
+	headers				= curl_slist_append(headers, "Accept: application/vnd.github+json");
+	curl_easy_setopt(_curl, CURLOPT_HTTPHEADER, headers);
 	curl_easy_setopt(_curl, CURLOPT_WRITEFUNCTION, WriteCallback);
 	curl_easy_setopt(_curl, CURLOPT_WRITEDATA, &_string_buffer);
 	curl_easy_setopt(_curl, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(_curl, CURLOPT_XFERINFOFUNCTION, ProgressCallback);
 	curl_easy_setopt(_curl, CURLOPT_XFERINFODATA, &_progress);
 
-	if (curl_easy_perform(_curl) != CURLcode::CURLE_OK)
+	const auto perform = curl_easy_perform(_curl);
+	curl_slist_free_all(headers);
+
+	if (perform != CURLcode::CURLE_OK)
 	{
 		Debug::warning("Couldn't get url[{}].", _url);
 		return {};

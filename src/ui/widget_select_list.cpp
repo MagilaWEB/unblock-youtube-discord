@@ -16,7 +16,7 @@ SelectList::SelectList(std::string_view name) : BaseElement(name)
 	_tutorial_type = "select";
 }
 
-void SelectList::create(std::string_view selector, Localization::Str title, Localization::Str description, bool first)
+void SelectList::create(std::string_view selector, Localization::Str title, Localization::Str description, std::string_view small, bool first)
 {
 	auto parent = ui::dom::querySelector(selector);
 	if (!parent.valid())
@@ -25,30 +25,40 @@ void SelectList::create(std::string_view selector, Localization::Str title, Loca
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 
 	_root = ui::dom::create("div");
-	_root.addClass("select_list").show();
+	_root.id(_name).addClass("fld").show();
 
 	if (first)
 		parent.prepend(_root);
 	else
 		parent.append(_root);
 
+	auto title_el = ui::dom::create("span");
+	title_el.addClass("fk").text(title());
+	_root.append(title_el);
+
+	if (!small.empty())
+	{
+		auto small_el = ui::dom::create("small");
+		small_el.text(Localization::Str{ small }());
+		title_el.append(small_el);
+	}
+
 	_label = ui::dom::create("div");
-	_label.setAttr("tabindex", "0").addClass("label");
+	_label.setAttr("tabindex", "0").addClass("select");
 	_root.append(_label);
 
 	_select = ui::dom::create("div");
-	_select.id(_name).addClass("select");
+	_select.addClass("select-menu");
 	_root.append(_select);
 
-	auto p_title = ui::dom::create("p");
-	p_title.addClass("title").text(title());
-	_root.append(p_title);
+	if (!description.str_id.empty())
+	{
+		auto p_description = ui::dom::create("p");
+		p_description.addClass("info_description").text(description());
+		ui::dom::body().append(p_description);
 
-	auto p_description = ui::dom::create("p");
-	p_description.addClass("info_description").text(description());
-	ui::dom::body().append(p_description);
-
-	_root.hoverPopup(p_description, "info_description_active");
+		_root.hoverPopup(p_description, "info_description_active");
+	}
 
 	// State machine lives in C++ (_action): label opens,
 	// blur closes (except hovering over the options), hover tracks the cursor.
@@ -85,7 +95,10 @@ void SelectList::createOption(JSValue value, Localization::Str text, bool select
 	_options.emplace_back(value_str, option);
 
 	if (select)
+	{
+		std::lock_guard lock{ _value_mutex };
 		_selected_value = value_str;
+	}
 }
 
 void SelectList::addEventChange(std::function<bool(JSArgs)>&& callback)
@@ -101,13 +114,22 @@ void SelectList::setSelectedOptionValue(std::string_view value)
 	if (!_created)
 		return;
 
-	_selected_value = value;
+	{
+		std::lock_guard lock{ _value_mutex };
+		_selected_value = value;
+	}
 	showValue(value);
 }
 
 JSValue SelectList::getSelectedOptionValue()
 {
-	return JSValue{ _selected_value };
+	// Copied under the lock: the autopick task may set the value concurrently.
+	std::string value;
+	{
+		std::lock_guard lock{ _value_mutex };
+		value = _selected_value;
+	}
+	return JSValue{ std::move(value) };
 }
 
 void SelectList::clear()
@@ -120,7 +142,10 @@ void SelectList::clear()
 	for (auto& opt : _options)
 		opt.second.remove();
 	_options.clear();
-	_selected_value.clear();
+	{
+		std::lock_guard lock{ _value_mutex };
+		_selected_value.clear();
+	}
 	_select.html("");
 }
 
@@ -139,10 +164,15 @@ void SelectList::choose(std::string_view value)
 	if (it == _options.end())
 		return;
 
-	_selected_value = it->first;
+	std::string selected;
+	{
+		std::lock_guard lock{ _value_mutex };
+		_selected_value = it->first;
+		selected		= _selected_value;
+	}
 	showValue(it->first);
 	close();
-	eventCPP({ _name, _selected_value }, _event_click);
+	eventCPP({ _name, selected }, _event_click);
 }
 
 void SelectList::showValue(std::string_view value)

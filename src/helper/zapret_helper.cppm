@@ -36,6 +36,9 @@ export class ZapretHelper
 	// How often the VPN-tunnel probe runs: an adapter appearing/disappearing
 	// is not an edge we get notified about, so it is polled on a short cadence.
 	inline static constexpr auto   c_vpn_check_interval{ std::chrono::seconds(2) };
+	// The probe latency EWMA is re-published on this cadence so the UI keeps a
+	// fresh "отклик" value between probes instead of dropping to "no data".
+	inline static constexpr auto   c_ping_resend_interval{ std::chrono::seconds(5) };
 
 	struct ErrorInfo
 	{
@@ -101,6 +104,11 @@ export class ZapretHelper
 	std::atomic<bool>					  _zapret_ready{ false };
 	bool								  _workers_started{ false };
 	std::chrono::steady_clock::time_point _last_ready{};
+
+	// Probe latency EWMA (ms): TTFB of successful plain probes, published to
+	// unblock as LATEST:zapret_ping. Negative until the first measurement.
+	std::atomic<double>					  _ping_ewma{ -1.0 };
+	std::chrono::steady_clock::time_point _last_ping_send{};
 
 	// VPN pause: while a tunnel is up the desync engines are stopped and only
 	// those that were live beforehand are brought back afterwards, so a
@@ -172,6 +180,9 @@ private:
 	void					   _send(std::string_view message, u32 port) const;
 	/** Send a log entry to unblock (port 9999). */
 	void					   _log(std::string_view text) const;
+	/** Feed one probe latency (TTFB, ms) into the EWMA and publish it to
+	 *  unblock as LATEST:zapret_ping (the UI "отклик" metric). */
+	void					   _reportPing(double ttfb_ms);
 	/** Split a ':'-separated host string and enqueue the hosts. */
 	void					   _addHost(std::string_view hosts);
 	/** Handle an incoming message (LIST or CHECK). */
@@ -222,6 +233,8 @@ private:
 	/** One chunk of a chunked snapshot: "SNAP:key:seq|idx|total|data". */
 	static std::string _makeSnapshotChunk(std::string_view key, std::uint64_t seq, size_t idx, size_t total, std::string_view data);
 	static std::string _makeStatsSignal(size_t queued, size_t in_check, size_t known);
+	/** "LATEST:zapret_ping:<ms>" — probe latency for the UI "отклик" metric. */
+	static std::string _makePingSignal(double ms);
 
 	/** Split payload into <=c_snapshot_chunk chunks and send "key" snapshot
 	 *  with a fresh sequence number. Latest-only on the receiver: a

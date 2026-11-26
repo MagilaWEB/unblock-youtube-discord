@@ -98,6 +98,16 @@ namespace ui::dom
 		return *this;
 	}
 
+	Element& Element::appendMove(const Element& child)
+	{
+		if (auto* v = view(); v && _h >= 0 && child._h >= 0)
+			// A real move: append() is idempotent and refuses to touch a child
+			// that already sits under this parent, so it cannot reorder rows.
+			v->execute("__dom_move({}, {})", _h, child._h);
+
+		return *this;
+	}
+
 	Element& Element::prepend(const Element& child)
 	{
 		if (auto* v = view(); v && _h >= 0 && child._h >= 0)
@@ -184,6 +194,17 @@ namespace ui::dom
 		if (auto* v = view())
 			// Idempotent: a second pass keeps the first node.
 			v->execute("if (!__dom[{}]) __dom[{}] = document.createElement({})", h, h, tag);
+
+		return Element(h);
+	}
+
+	Element createSvg(std::string_view tag)
+	{
+		int h = s_next_handle++;
+		if (auto* v = view())
+			// SVG needs its own namespace: createElement() yields an
+			// HTMLUnknownElement whose <path> never paints.
+			v->execute("if (!__dom[{}]) __dom[{}] = document.createElementNS('http://www.w3.org/2000/svg', {})", h, h, tag);
 
 		return Element(h);
 	}
