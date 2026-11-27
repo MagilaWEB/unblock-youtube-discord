@@ -121,17 +121,12 @@ void Ui::setup(saucer::smartview* view)
 		"CPPActiveTab",
 		[this](std::string tab)
 		{
-			StatusIndicator::repaintAll();
-
-			// The masonry packs to the real card heights; a tab that was hidden
-			// measured as a zero box, so re-pack when Zapret becomes visible.
-			// The expected-host count is re-read too: the service set may have
-			// changed while the tab was away.
-			if (_ui_zapret && tab == "#zapret")
-			{
-				_ui_zapret->requestMasonryPack();
-				_ui_zapret->refreshExpectedHosts();
-			}
+			// The first show builds the page while its tab is on screen; a
+			// later show re-asserts the dynamic content. See _buildTab.
+			if (_built_tabs.insert(tab).second)
+				_buildTab(tab);
+			else
+				_resyncTab(tab);
 
 			return true;
 		}
@@ -152,7 +147,23 @@ void Ui::setup(saucer::smartview* view)
 	// Window close — full UI reset (the engine shuts itself down on the last closed window).
 	view->parent().on<saucer::window::event::closed>([this] { _closeWindow(); });
 
-	// DOM ready — build the widget tree.
+	// JS -> CPP: the page reports that its DOM is parsed and its own scripts
+	// have finished mutating it. The widget tree is built on THIS signal, not
+	// on the backend's dom-ready: building on dom-ready raced the page scripts
+	// (the localization pass mutates the DOM after it) and could silently drop
+	// part of the render — the C++ handles stay "valid" while the nodes never
+	// reached the document (see ui/scripts/lang_text.js).
+	view->expose(
+		"CPPDomReady",
+		[this]
+		{
+			_buildUi();
+			return true;
+		}
+	);
+
+	// Bind as soon as the document exists; the build itself waits for the
+	// page's own CPPDomReady signal above.
 	view->once<saucer::webview::event::dom_ready>([this] { _domReady(); });
 }
 
@@ -167,6 +178,17 @@ void Ui::_closeWindow()
 
 void Ui::_domReady()
 {
+	// Only binds early: the widget tree is built later, on the page's own
+	// CPPDomReady signal (see setup()), so no DOM write can race a document
+	// that is still being parsed/scripted.
+	ui::dom::bind(_engine->webview());
+}
+
+void Ui::_buildUi()
+{
+	if (_init)
+		return;
+
 	auto* view = _engine->webview();
 	if (!view)
 		return;
@@ -220,20 +242,46 @@ void Ui::_initializeAppState()
 	_checkConflictService();
 }
 
-void Ui::_initComponents()
+void Ui::_buildTab(std::string_view tab)
 {
-	_ui_unblock->initialize();
-	_ui_dns_proxy->initialize();
-	_ui_proxy_tg->initialize();
+	// Built while the tab is on screen: see the note in CPPActiveTab.
+	if (tab == "#zapret")
+	{
+		if (_ui_zapret)
+			_ui_zapret->initialize();
+		if (_ui_zapret_helper)
+		{
+			_ui_zapret_helper->initialize();
+			if (_ui_zapret)
+				_ui_zapret_helper->setVisible(_ui_zapret->technology() == Technology::Zapret2);
+		}
+	}
+	else if (tab == "#unblock")
+		_ui_unblock->initialize();
+	else if (tab == "#dns")
+		_ui_dns_proxy->initialize();
+	else if (tab == "#tg_ws_proxy")
+		_ui_proxy_tg->initialize();
+	else if (tab == "#about")
+	{
+		_about();
+		_changelog_dirty = true;	// fill the freshly built changelog card
+	}
+}
 
-	if (_ui_zapret)
-		_ui_zapret->initialize();
-	if (_ui_zapret_helper)
-		_ui_zapret_helper->initialize();
-	if (_ui_zapret && _ui_zapret_helper)
-		_ui_zapret_helper->setVisible(_ui_zapret->technology() == Technology::Zapret2);
+void Ui::_resyncTab(std::string_view tab)
+{
+	StatusIndicator::repaintAll();
 
-	_initStatusPills();
+	// The masonry packs to the real card heights; a tab that was hidden
+	// measured as a zero box, so re-pack when Zapret becomes visible. The
+	// expected-host count is re-read too: the service set may have changed
+	// while the tab was away.
+	if (tab == "#zapret" && _ui_zapret)
+	{
+		_ui_zapret->requestMasonryPack();
+		_ui_zapret->refreshExpectedHosts();
+	}
 }
 
 void Ui::_initStatusPills()
@@ -385,8 +433,13 @@ void Ui::initialize()
 	_initServiceReport();
 	_ui_background_tasks->initialize();
 	_initializeAppState();
-	_initComponents();
-	_about();
+	_initStatusPills();
+
+	// Only the startup tab is on screen now; the rest build on their first show
+	// (CPPActiveTab), each while visible. The About tab carries the changelog
+	// card, so its build re-renders the fetched releases too.
+	_built_tabs.insert("#zapret");
+	_buildTab("#zapret");
 	_initMode();
 	_initChangelog();
 	_removeApp();

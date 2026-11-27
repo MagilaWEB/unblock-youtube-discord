@@ -856,10 +856,20 @@ public:
 
 private:
 	void _domReady();
+	void _buildUi();
 	void _closeWindow();
 
 	void _initializeAppState();
-	void _initComponents();
+
+	// A page is built the first time its tab is shown, while it is on screen:
+	// WebView2 never paints a subtree built under display:none and keeps the
+	// stale surface once it is shown (menu.js asks through CPPActiveTab), so a
+	// deferred build is the only version that paints. _resyncTab re-asserts a
+	// page that was already built.
+	void				 _buildTab(std::string_view tab);
+	void				 _resyncTab(std::string_view tab);
+	std::set<std::string> _built_tabs;
+
 	void _initStatusPills();
 	void _updateStatusPills();
 	void _initMode();
