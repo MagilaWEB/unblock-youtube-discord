@@ -31,6 +31,7 @@
 	transform      : none;
 	pointer-events : none;
 	z-index        : 70;
+	will-change    : transform, opacity;
 }
 
 .info_description.info_description_active {
@@ -50,6 +51,7 @@
 	transform       : none;
 	animation       : none !important;
 	display         : none;
+	position        : relative;
 }
 
 .check_box.show {
@@ -92,6 +94,7 @@
 	background      : var(--text-dim);
 	transition      : left 0.18s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s ease;
 	animation       : none !important;
+	cursor          : pointer;
 }
 
 .check_box .check input[type="checkbox"]:checked+label {
@@ -113,6 +116,8 @@
 	white-space  : nowrap;
 	overflow     : hidden;
 	text-overflow: ellipsis;
+	text-align   : left;
+	left         : 52px;
 }
 
 /* ---------- ul list (helper host lists, verdict lists) ---------- */
@@ -126,6 +131,11 @@
 	background   : rgba(5, 7, 12, 0.4);
 	font-family  : var(--mono);
 	color        : var(--text-dim);
+	margin       : 0;
+	overflow     : auto;
+	will-change  : scroll-position;
+	transform    : translateZ(0);
+	contain      : layout style;
 }
 
 .list_ul ul .li_success::after {

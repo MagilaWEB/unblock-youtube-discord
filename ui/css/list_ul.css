@@ -6,19 +6,6 @@
     display: block;
 }
 
-.list_ul ul {
-    margin          : 0;
-    padding         : 6px 10px;
-    font-size       : 12px;
-    max-height      : 220px;
-    overflow        : auto;
-    border-top      : 1px solid rgba(255, 255, 255, 0.1);
-    background-color: rgba(28, 31, 45, 0.65);
-    will-change     : scroll-position;
-    transform       : translateZ(0);
-    contain         : layout style
-}
-
 .list_ul ul li {
     position       : relative;
     padding-left   : 14px;
