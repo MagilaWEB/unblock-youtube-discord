@@ -33,11 +33,6 @@ std::pair<Input::Types, pcstr> Input::convert_types[]{
 	{	  Input::Types::duration,	"text" },
 };
 
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wglobal-constructors"
-std::map<std::string, std::vector<std::function<bool(JSArgs)>>> Input::_event_input;	// NOLINT
-#pragma clang diagnostic pop
-
 namespace
 {
 	// Suffix-capable free-text duration ("30sec", "2min", "500ms",
@@ -251,8 +246,6 @@ void Input::create(
 )
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 
@@ -283,7 +276,7 @@ void Input::create(
 	// configs with empties.
 	_value = value.toString();
 
-	_setPlaceholder(type, options);
+	_applyAttrs(type, options);
 
 	_root.append(_input);
 
@@ -295,27 +288,27 @@ void Input::create(
 
 	_input.on(
 		ui::dom::Event::Submit,
-		[this, title, type, options](std::string element_name, js::Value value) -> bool
+		[this, type, options](std::string element_name, js::Value value) -> bool
 		{
 			if (_created)
 				_input.value("");
 
 			_value = value.toString();
 
-			_setPlaceholder(type, options);
+			_applyAttrs(type, options);
 
 			return eventCPP({ std::move(element_name), std::move(value) }, _event_click);
 		},
 		_name
 	);
 
-	// One Input listener owns both inline validation and the change callbacks:
-	// a second listener on the same kind would replace this one in the shim.
-	// It always returns false, so it stays attached for the whole life of the
-	// field (live validation must not stop after the first keystroke).
+	// One Input listener owns inline validation: a second listener on the
+	// same kind would replace this one in the shim. It always returns false,
+	// so it stays attached for the whole life of the field (live validation
+	// must not stop after the first keystroke).
 	_input.on(
 		ui::dom::Event::Input,
-		[this](std::string element_name, js::Value value) -> bool
+		[this](std::string, js::Value value) -> bool
 		{
 			const std::string text = value.toString();
 
@@ -327,14 +320,12 @@ void Input::create(
 					_input.addClass("input_error_validator");
 			}
 
-			eventCPP({ std::move(element_name), std::move(value) }, _event_input);
 			return false;
 		},
 		_name
 	);
 
 	_event_click[_name].clear();
-	_event_input[_name].clear();
 	_created = true;
 }
 
@@ -344,14 +335,6 @@ void Input::addEventSubmit(std::function<bool(JSArgs)>&& callback)
 		return;
 
 	_event_click[_name].push_back(std::move(callback));
-}
-
-void Input::addEventInput(std::function<bool(JSArgs)>&& callback)
-{
-	if (!_created)
-		return;
-
-	_event_input[_name].push_back(std::move(callback));
 }
 
 void Input::setValidator(std::function<bool(const std::string&)> validator)
@@ -404,7 +387,7 @@ u32 Input::getValueU32(Types type, u32 default_value, u32 min_value, u32 max_val
 	return parseDurationToUnit(raw, type, std::clamp(default_value, min_value, max_value), min_value, max_value);
 }
 
-void Input::_setPlaceholder(Types type, Options options)
+void Input::_applyAttrs(Types type, Options options)
 {
 	pcstr type_str = "text";
 	for (const auto& [id, str] : convert_types)

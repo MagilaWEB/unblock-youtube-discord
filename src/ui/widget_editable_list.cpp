@@ -22,8 +22,6 @@ void EditableList::create(
 )
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 

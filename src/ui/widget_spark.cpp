@@ -20,8 +20,6 @@ Spark::Spark(std::string_view name) : BaseElement(name)
 void Spark::create(std::string_view selector)
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 
@@ -121,8 +119,6 @@ void Spark::create(std::string_view selector)
 void Spark::createLegend(std::string_view selector)
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	_legend = ui::dom::create("div");
 	_legend.addClass("spark-legend").show();

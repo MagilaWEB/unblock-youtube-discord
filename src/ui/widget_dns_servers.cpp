@@ -35,8 +35,6 @@ DnsServers::DnsServers(std::string_view name) : BaseElement(name)
 void DnsServers::create(std::string_view selector, Localization::Str add_title)
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 

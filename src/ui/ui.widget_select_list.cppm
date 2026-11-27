@@ -37,7 +37,7 @@ public:
 	void addEventClick(std::function<bool(JSArgs)>&& callback)							= delete;
 	void create(std::string_view selector, Localization::Str title, bool first = false) = delete;
 
-	void create(std::string_view selector, Localization::Str title, Localization::Str description, std::string_view small = {}, bool first = false);
+	void create(std::string_view selector, Localization::Str title, Localization::Str description, Localization::Str small = "", bool first = false);
 	void createOption(JSValue value, Localization::Str text, bool select = false);
 
 	void addEventChange(std::function<bool(JSArgs)>&& callback);

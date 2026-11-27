@@ -65,10 +65,6 @@ public:
 	);
 	void addEventSubmit(std::function<bool(JSArgs)>&& callback);
 
-	/** Fires on every keystroke/paste with the new field value. Separate from
-	 *  the validator: a change callback never marks the field invalid. */
-	void addEventInput(std::function<bool(JSArgs)>&& callback);
-
 	/** Inline content check. The field is marked with input_error_validator
 	 *  as long as a non-empty value fails it; empty is left to the
 	 * caller. */
@@ -91,9 +87,5 @@ public:
 	static Options defaultsFor(Types type);
 
 private:
-	void _setPlaceholder(Types type, Options options);
-
-	// Change callbacks (addEventInput), kept apart from the submit ones so an
-	// Input event never triggers a submit handler.
-	static MapEvent _event_input;
+	void _applyAttrs(Types type, Options options);
 };

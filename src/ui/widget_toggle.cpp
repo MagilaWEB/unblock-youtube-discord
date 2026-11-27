@@ -27,8 +27,6 @@ Toggle::~Toggle()
 void Toggle::create(std::string_view selector, Localization::Str title, Localization::Str description, bool first)
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 

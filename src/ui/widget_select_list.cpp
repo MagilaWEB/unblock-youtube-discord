@@ -16,11 +16,9 @@ SelectList::SelectList(std::string_view name) : BaseElement(name)
 	_tutorial_type = "select";
 }
 
-void SelectList::create(std::string_view selector, Localization::Str title, Localization::Str description, std::string_view small, bool first)
+void SelectList::create(std::string_view selector, Localization::Str title, Localization::Str description, Localization::Str small, bool first)
 {
 	auto parent = ui::dom::querySelector(selector);
-	if (!parent.valid())
-		return;
 
 	ASSERT_ARGS(!_created, "This element has already been created; recreating it is a critical error! Element name {}.", _name);
 
@@ -36,10 +34,10 @@ void SelectList::create(std::string_view selector, Localization::Str title, Loca
 	title_el.addClass("fk").text(title());
 	_root.append(title_el);
 
-	if (!small.empty())
+	if (!small.str_id.empty())
 	{
 		auto small_el = ui::dom::create("small");
-		small_el.text(Localization::Str{ small }());
+		small_el.text(small());
 		title_el.append(small_el);
 	}
 
