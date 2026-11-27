@@ -130,7 +130,6 @@ str_b_secondary_window_cancelling=Отменяем...
 str_button_send_report=Отправить отчёт
 
 // Secondary Window start\stop service
-str_window_service_stop_wait_description=⏹ Остановка служб...
 
 // Secondary Window Wait testing domain
 str_secondary_window_description_wait_domain=Тестирование доменов...
@@ -242,37 +241,23 @@ Unblock не сможет работать без доступа в сеть.
 
 // Zapret titles blocks
 str_zapret_service_title=Сервисы
-str_zapret_helper_checking_title=Хосты на проверке ({}, очередь {}):
-str_zapret_helper_seen_title=Хосты, прошедшие через Zapret ({}):
-str_zapret_helper_valid_title=Рабочие хосты ({}):
-str_zapret_helper_error_title=Хосты с ошибками ({}):
-str_zapret_helper_error_item={} - {}
-str_zapret_helper_valid_item={} - {}
-str_zapret_helper_exhausted_title=Хосты без рабочей стратегии ({}):
-str_zapret_helper_exhausted_item={} - {}
-str_zapret_helper_unjudged_title=Хосты без вердикта Zapret ({}):
-str_zapret_helper_summary=Эффективность: {}% · {} · {} · {} · {} · {}
 
 // Настройки хелпера ([HELPER])
-str_helper_pool_title=Пул потоков хелпера
 str_helper_pool_description=Сколько хостов zapret-helper проверяет параллельно (1..64, по умолчанию 20).
 Каждый воркер делает обычный GET: тело читается и отбрасывается, хост считается рабочим, только если трафик реально течёт. Пул меняется на лету без рестарта службы.
 Мало потоков (1..5) — очередь проверяется медленно, вердикты запаздывают и auto_strategy дольше перебирает.
 Много (40+) — пик нагрузки на сеть и CPU, на слабом канале часть проверок упрётся в таймауты.
 Обычно хватает 10..30. Значение сохраняется в [HELPER] и переживает перезапуск.
-str_helper_recheck_min_title=Период перепроверки
 str_helper_recheck_min_description=Как часто хелпер перепроверяет ВСЕ известные хосты, в минутах (5..180, по умолчанию 30).
 Только целые числа, без суффиксов. По истечении периода очередь пополняется всеми хостами разом.
 Частая перепроверка (5..10) — свежие вердикты, но постоянный фоновый трафик и нагрузка.
 Редкая (120+) — тихо, но verdict OK/FAIL долго остаётся старым после смены сети или стратегии.
 Применяется сразу, следующий цикл — уже по новому периоду.
-str_helper_errors_progress_min_title=Активная перепроверка свежих ошибок
 str_helper_errors_progress_min_description=Сколько минут после первой ошибки хост перепроверяется агрессивно, без пауз (1..30, по умолчанию 3). Только целые числа, без суффиксов.
 Пока идёт активная фаза — каждый проход ставит его обратно в очередь без троттлинга.
 Нужно чтобы упавший хост быстро вернулся в строй, как только стратегия или сеть починятся.
 Короткое окно (1) — меньше спама проверками; длинное (20+) — упорный долбёж по больным хостам.
 Работает в паре со следующим параметром: после конца активной фазы включается пауза.
-str_helper_errors_recheck_sec_title=Пауза перепроверки старых ошибок
 str_helper_errors_recheck_sec_description=Не чаще раза в N секунд перепроверяется застарелая ошибка (5..300, по умолчанию 30).
 Только целые числа, без суффиксов. Защита от вечного цикла по мёртвым хостам.
 Маленькое значение (5) — быстрее замечаем ожившие хосты, но больше фонового шума.
@@ -310,20 +295,12 @@ str_checkbox_testing_startup_description=Автоматическое тести
 Это поможет быстро убедиться в работоспособности выбранной конфигурации и при необходимости запустить автоподбор заново.
 
 // DNS proxy (AdGuard DnsLibs, unblock_dns service)
-str_checkbox_enable_dns_proxy_title=DNS-прокси
-str_checkbox_enable_dns_proxy_description=Системный DNS через шифрованные серверы (DoH): весь резолв идёт мимо провайдера.
 При включении Unblock поднимает службу unblock_dns и переключает DNS адаптеров на 127.0.0.1.
 При выключении настройки DNS возвращаются как были.
-str_dns_proxy_servers_title=DNS-серверы
-str_dns_proxy_servers_description=Каждая строка — адрес DNS-сервера (DoH/DoT/QUIC или обычный IP). Первый сервер — основной, остальные — запасные. Кнопка «Сбросить на умолчания» вернёт встроенный список.
 Примеры: https://dns.geohide.ru:8443/dns-query или tls://dns.adguard.com
-str_dns_proxy_bootstrap_title=Bootstrap
 str_dns_proxy_bootstrap_description=Обычные DNS-серверы через запятую; ими резолвится адрес DoH/DoT-серверов (только получение IP по хостнейму). По умолчанию: {}. Нажмите Enter, чтобы применить.
 str_dns_proxy_timeout_title=Таймаут запроса
 str_dns_proxy_timeout_description=Сколько секунд ждать ответа от DNS-сервера (1–120). Частные резолверы вроде GeoHide иногда тупят — если видите ошибки, поднимите. Нажмите Enter, чтобы применить.
-str_input_dns_proxy_custom_placeholder=Добавить сервер (например, https://cloudflare-dns.com/dns-query) и нажать Enter
-str_input_test_upstream_title=Проверка сервера
-str_input_test_upstream_description=Строка сервера для проверки кнопкой ниже.
 Проверка выполняется через unblock_dns — рядом с ним должен лежать AdguardDns64.dll, иначе увидите ошибку загрузки.
 str_button_test_upstream_title=Проверить сервер
 str_button_reset_defaults_title=Сбросить на умолчания
@@ -334,36 +311,25 @@ str_task_dns_proxy_title=Применение DNS-прокси
 str_task_dns_proxy_test_title=Проверка DNS-сервера
 
 // Setting common enable local proxy telegram
-str_checkbox_enable_proxy_tg_title=Прокси для Telegram
-str_checkbox_enable_proxy_tg_description=Локальный прокси для Telegram
 Создаёт прокси-сервер на вашем устройстве. Это адаптированный под Unblock софт TgWsProxy. Он не подключается к сторонним серверам и работает только локально для обхода блокировок.
 str_button_proxy_link_tg_title=Подключить прокси к Telegram
 str_button_proxy_copy_link_tg_title=Скопировать ссылку
 str_b_proxy_tg_apply=Применить настройки
 
 // Setting tg ws proxy
-str_proxy_tg_host_title=Хост
 str_proxy_tg_host_description=Адрес, на котором прокси слушает подключения. По умолчанию {} — работает только локально.
 
-str_proxy_tg_port_title=Порт
 str_proxy_tg_port_description=Порт прокси-сервера. По умолчанию {}. Используется и для подключения в Telegram.
 
-str_proxy_tg_dc_ip_1_title=Дата-центр 1
 str_proxy_tg_dc_ip_1_description=IP-адрес первого дата-центра Telegram.
 
-str_proxy_tg_dc_ip_2_title=Дата-центр 2
 str_proxy_tg_dc_ip_2_description=IP-адрес второго дата-центра Telegram.
 
-str_proxy_tg_dc_ip_3_title=Дата-центр 3
 str_proxy_tg_dc_ip_3_description=IP-адрес третьего дата-центра Telegram.
 
-str_proxy_tg_dc_ip_4_title=Дата-центр 4
 str_proxy_tg_dc_ip_4_description=IP-адрес четвёртого дата-центра Telegram.
 
-str_proxy_tg_cfproxy_domain_title=Cloudflare-домен
-str_proxy_tg_cfproxy_domain_description=Домен Cloudflare Worker, через который работает прокси. Используется для обхода блокировки.
 
-str_proxy_tg_apply_description=Применяет изменённые настройки прокси: останавливает службу, перезапускает её с новыми параметрами и подключает к Telegram.
 
 // Setting checkbox unblock enable services
 str_unblock_enable_discord_title=Discord
@@ -422,13 +388,6 @@ str_select_engine_title=Движок обхода
 str_select_engine_description=Zapret2 — основной движок с адаптивным перебором и помощником. Классический Zapret — статичные стратегии без помощника.
 
 // Engine status line
-str_status_engine_running=▶ Работает: {}
-str_status_engine_running_rate=▶ Работает: {} · ↓ {} · ↑ {}
-str_status_engine_running_issue=⚠ Работает: {} · ↓ {} · ↑ {} — {}
-str_status_engine_stopped=⏹ Движок остановлен
-str_status_engine_stopped_reason=⏹ Движок остановлен: {} (нажмите для отчёта)
-str_status_engine_vpn_paused=⏸ Zapret на паузе: обнаружен активный VPN-туннель
-str_status_engine_vpn_paused_name=⏸ Zapret на паузе: активен VPN-туннель «{}»
 
 // Setting strategy version
 str_select_version_strategy_title=Версия списка стратегий
@@ -449,8 +408,6 @@ str_tutorial_intro_description=Unblock — это интерактивный м�
 • Обход DNS-блокировок (DNS) — использует системный файл hosts, чтобы подменять адреса до обращения к DNS-серверам провайдера.
 • Локальный прокси для Telegram — создаёт прокси-сервер на вашем устройстве для обхода блокировки Telegram.
 
-str_tutorial_quick_start_title=Быстрый старт
-str_tutorial_quick_start_steps=1. Откройте вкладку «Zapret», выберите движок обхода («Zapret2» — основной, «классический Zapret» — статичные стратегии) и включите нужные сервисы, например «YouTube».
 2. Нажмите «Автоподбор Zapret» — программа сама подберёт рабочую конфигурацию.
 3. Дождитесь окончания подбора. Если ресурсы доступны, появится окно «Конфигурация подобрана» — нажмите «Да», чтобы завершить.
 4. Всё работает — можно пользоваться интернетом!
@@ -526,8 +483,6 @@ str_tutorial_maintenance_description=• «Проверять обновлени
 • Вкладка «О программе» — ссылки поддержки и обратной связи, версия и проверка обновлений.
 
 // Tutorial tour
-str_tutorial_tour_start_title=Интерактивное обучение
-str_tutorial_tour_start_description=Пройдите короткий тур по интерфейсу Unblock. Мы покажем, что делает каждый элемент и как им пользоваться.
 str_tutorial_tour_start_button=▶ Пройти обучение
 
 str_tour_intro_title=Добро пожаловать в Unblock!
@@ -610,14 +565,10 @@ str_tour_fake_bin_description=Только для классического Zap
 str_tour_stop_title=⏹ Остановить Zapret
 str_tour_stop_description=Останавливает запущенную службу обхода.
 
-str_tour_engine_rate_title=Статус движка
-str_tour_engine_rate_description=Показывает, какой движок запущен, и живую скорость трафика через Zapret.
 
 str_tour_custom_lists_title=Свои списки
 str_tour_custom_lists_description=Ручные списки: дополнительные хосты для обхода, ip-set и списки исключений (домены и IP, которые идут напрямую).
 
-str_tour_helper_summary_title=Эффективность конфигурации
-str_tour_helper_summary_description=Только для Zapret2: эффективность конфигурации — доля рабочих хостов среди проверенных (valid / проверенные). Обновляется на лету во время автоподбора и теста.
 
 str_tour_helper_settings_title=Настройки helper'а
 str_tour_helper_settings_description=Параметры zapret-helper: размер пула воркеров, интервал перепроверки и тайминги прогресса/перепроверки ошибок. Применяются к работающему helper'у сразу.
@@ -631,11 +582,7 @@ str_tour_dns_proxy_description=Локальный шифрованный DNS-п�
 str_tour_dns_servers_title=DNS-серверы
 str_tour_dns_servers_description=Вышестоящие резолверы: первый — основной, остальные — запасные. Поддерживаются обычный DNS, DoH и DoT.
 
-str_tour_dns_bootstrap_title=Bootstrap
-str_tour_dns_bootstrap_description=Обычный DNS только для резолва имени DoH/DoT-серверов. Правится, если провайдер блокирует значения по умолчанию.
 
-str_tour_dns_timeout_title=Таймаут запроса
-str_tour_dns_timeout_description=Сколько секунд ждать ответа от сервера.
 
 str_tour_dns_test_title=Проверить сервер
 str_tour_dns_test_description=Проверяет, отвечает ли введённый DNS-сервер. Результат — в отдельном окне.
@@ -838,7 +785,6 @@ str_card_ladder_title=Лестница стратегий
 str_ladder_empty=нет подтверждённых хостов
 
 // Autopick card
-str_pick_expected=Ожидаемые хосты: {}
 str_pick_running=Перебор идёт в фоне и не блокирует окно. Служба не поднялась — прогон останавливается.
 str_pick_stage_change=Смена конфига
 str_pick_stage_probe=Проба конфига
@@ -861,6 +807,7 @@ str_zapret_metric_hosts_alive= / {} жив
 str_zapret_metric_engine=Движок обхода
 str_zapret_engine_wrapper=обёртка SvcHost
 str_zapret_spark_ping=отклик
+str_zapret_spark_ping_unit=мс
 str_zapret_spark_nodata=нет данных
 str_zapret_nodata=нет данных
 str_zapret_kbps=КБ/с
@@ -1011,19 +958,15 @@ str_task_changelog_title=Обновление списка изменений
 
 // DNS / Telegram cards
 str_card_dns_state_title=Состояние службы
-str_card_dns_bootstrap_title=Общий bootstrap
 str_card_dns_test_title=Проверка сервера
-str_dns_counters=Запросов: {} · Из кэша: {} · Ошибок: {}
 str_card_tg_proxy_title=Прокси
 str_card_tg_settings_title=Настройки
 
 // Verdicts board + orb
-str_card_unblock_settings_title=Настройки
 str_verdict_col_valid=Валидные
 str_verdict_col_check=В проверке
 str_verdict_col_err=Ошибки
 str_verdict_col_ex=Исчерпаны
-str_verdict_banner=жив {} · мёртв {} · в проверке {}
 str_verdict_legend_valid={}% валидные · {}
 str_verdict_legend_check={} в проверке
 str_verdict_legend_err={} ошибки
@@ -1037,9 +980,6 @@ str_verdict_more=Показать ещё ({} из {})
 str_verdict_note_valid=VALID · {}
 str_verdict_note_err=ERR · {}
 str_verdict_note_ex=EXHAUSTED · {}
-str_verdict_hosts=Хосты {} / {} жив
-str_verdict_filter_title=Фильтр хостов
-str_verdict_filter_description=Показывать только хосты, содержащие введённый текст.
 str_orb_meta=эффективность
 str_orb_state_ok=РАБОТАЕТ
 str_orb_state_weak=СЛАБО
@@ -1050,7 +990,6 @@ str_orb_state_paused=ПАУЗА
 // About cards
 str_card_about_title=О программе
 str_card_about_new_title=Что здесь нового
-str_card_about_new_text=Список изменений и история версий — в разделе Releases на GitHub.
 
 // Throughput spark
 str_spark_down=загрузка

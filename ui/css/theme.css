@@ -315,11 +315,6 @@
 	text-shadow: none;
 }
 
-.about_version {
-	color: var(--text-faint);
-	font : 600 12px/1.4 var(--mono);
-}
-
 /* ---------- loader ---------- */
 
 .anim_loader {

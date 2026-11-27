@@ -407,12 +407,6 @@ void Ui::update()
 
 	_ui_dns_proxy->updateInfoWindow();
 	_ui_proxy_tg->updateStatus();
-	_ui_zapret_helper->updateChecking();
-	_ui_zapret_helper->updateSeen();
-	_ui_zapret_helper->updateValid();
-	_ui_zapret_helper->updateError();
-	_ui_zapret_helper->updateExhausted();
-	_ui_zapret_helper->updateUnjudged();
 	_ui_zapret_helper->updateSummary();
 	_ui_zapret_helper->updateLadder();
 	_ui_zapret->updateState();

@@ -19,6 +19,7 @@ export class Orb final : public BaseElement
 	int			_last_pct{ -1 };
 	std::string _last_state;
 	std::string _last_class;
+	bool		_pct_shown{ false };	// .pct is display:none until shown (concept.css)
 
 	void _applyBackground(int percent);
 

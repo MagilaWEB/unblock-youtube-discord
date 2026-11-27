@@ -1289,20 +1289,22 @@ void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_
 	// Simple-mode hero status rows (s-only).
 	const auto stats = _ui->unblock()->helperStats();
 
-	const auto set_row = [](ui::dom::Element& row, ui::dom::Element& title, ui::dom::Element& desc, pcstr state, std::string t, std::string d)
+	// Title and desc are cached per row: this runs from a per-tick update, so a
+	// DOM write must only happen when the text really changed.
+	const auto set_row = [](ui::dom::Element& row,
+							ui::dom::Element& title,
+							std::string&	  cache_title,
+							ui::dom::Element& desc,
+							std::string&	  cache_desc,
+							pcstr			  state,
+							std::string		  t,
+							std::string		  d)
 	{
 		if (row.valid())
 			row.removeClass("ok").removeClass("warn").removeClass("bad").addClass(state);
-		if (title.valid())
-		{
-			title.html("");
-			title.text(t);
-		}
-		if (desc.valid())
-		{
-			desc.html("");
-			desc.text(d);
-		}
+
+		setTextIfChanged(title, cache_title, std::move(t));
+		setTextIfChanged(desc, cache_desc, std::move(d));
 	};
 
 	// A VPN tunnel stops the engine on purpose and it comes back on its own:
@@ -1311,7 +1313,9 @@ void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_
 		set_row(
 			_s_engine,
 			_s_engine_t,
+			_last_s_engine_t,
 			_s_engine_d,
+			_last_s_engine_d,
 			"warn",
 			Localization::Str{ "str_simple_engine_paused_title" }(),
 			Localization::Str{ "str_simple_engine_paused_desc" }()
@@ -1320,7 +1324,9 @@ void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_
 		set_row(
 			_s_engine,
 			_s_engine_t,
+			_last_s_engine_t,
 			_s_engine_d,
+			_last_s_engine_d,
 			running ? "ok" : "bad",
 			Localization::Str{ running ? "str_simple_engine_ok_title" : "str_simple_engine_off_title" }(),
 			running ? Localization::Str{ "str_simple_engine_ok_desc", valid, known }() : Localization::Str{ "str_simple_engine_off_desc" }()
@@ -1332,7 +1338,9 @@ void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_
 		set_row(
 			_s_helper,
 			_s_helper_t,
+			_last_s_helper_t,
 			_s_helper_d,
+			_last_s_helper_d,
 			"warn",
 			Localization::Str{ "str_simple_helper_paused_title" }(),
 			Localization::Str{ "str_simple_helper_paused_desc" }()
@@ -1341,7 +1349,9 @@ void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_
 		set_row(
 			_s_helper,
 			_s_helper_t,
+			_last_s_helper_t,
 			_s_helper_d,
+			_last_s_helper_d,
 			helper_ok ? "ok" : "warn",
 			Localization::Str{ helper_ok ? "str_simple_helper_ok_title" : "str_simple_helper_off_title" }(),
 			Localization::Str{ helper_ok ? "str_simple_helper_ok_desc" : "str_simple_helper_off_desc" }()
@@ -1351,7 +1361,9 @@ void UiZapretPage::_updateSimpleRows(bool running, bool vpn, size_t valid, size_
 	set_row(
 		_s_dns,
 		_s_dns_t,
+		_last_s_dns_t,
 		_s_dns_d,
+		_last_s_dns_d,
 		dns_ok ? "ok" : "warn",
 		Localization::Str{ dns_ok ? "str_simple_dns_on_title" : "str_simple_dns_off_title" }(),
 		Localization::Str{ dns_ok ? "str_simple_dns_on_desc" : "str_simple_dns_off_desc" }()

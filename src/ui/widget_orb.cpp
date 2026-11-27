@@ -79,7 +79,7 @@ void Orb::_applyBackground(int percent)
 		"background",
 		utils::format(
 			"radial-gradient(closest-side, rgba(7,9,15,0.92) 68%, transparent 69%), conic-gradient(from 210deg, {} 0%, {} {}%, "
-			"rgba(120,150,255,0.16) {}%, rgba(120,150,255,0.16) 100%)",
+			"var(--orb-track) {}%, var(--orb-track) 100%)",
 			band.c1,
 			band.c2,
 			pct,
@@ -92,6 +92,10 @@ void Orb::set(int percent, std::string_view state_text, std::string_view state_c
 {
 	if (!_created)
 		return;
+
+	// Band colours and the percentage both feed the same gradient: recompute it
+	// once when either moved, not once per branch.
+	bool background_dirty = false;
 
 	if (state_class != _last_class)
 	{
@@ -110,7 +114,7 @@ void Orb::set(int percent, std::string_view state_text, std::string_view state_c
 		else if (state_class == "off")
 			_state.addClass("off");
 
-		_applyBackground(percent);	  // band colours changed
+		background_dirty = true;
 	}
 
 	if (percent != _last_pct)
@@ -118,14 +122,24 @@ void Orb::set(int percent, std::string_view state_text, std::string_view state_c
 		_last_pct = percent;
 		_pct.html("");
 		_pct.text(std::to_string(percent) + "%");
-		_applyBackground(percent);
+		background_dirty = true;
 	}
 
+	if (background_dirty)
+		_applyBackground(percent);
+
 	// "No data" shows only the state text: the mock hides the percentage then.
-	if (state_class == "off")
-		_pct.hide();
-	else
-		_pct.show();
+	// .pct is display:none by default, so track its visibility to stay off the
+	// DOM on every tick (show/hide would otherwise fire each second).
+	const bool show_pct = state_class != "off";
+	if (show_pct != _pct_shown)
+	{
+		_pct_shown = show_pct;
+		if (show_pct)
+			_pct.show();
+		else
+			_pct.hide();
+	}
 
 	if (state_text != _last_state)
 	{

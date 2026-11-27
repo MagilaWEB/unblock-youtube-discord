@@ -130,7 +130,6 @@ str_b_secondary_window_cancelling=Cancelling...
 str_button_send_report=Send report
 
 // Secondary Window start\stop service
-str_window_service_stop_wait_description=⏹ Stopping services...
 
 // Secondary Window Wait testing domain
 str_secondary_window_description_wait_domain=Testing domains...
@@ -242,37 +241,23 @@ Unblock cannot function without network access.
 
 // Zapret titles blocks
 str_zapret_service_title=Service
-str_zapret_helper_checking_title=Hosts being checked ({}, queue {}):
-str_zapret_helper_seen_title=Hosts processed through Zapret ({}):
-str_zapret_helper_valid_title=Working hosts ({}):
-str_zapret_helper_error_title=Hosts with errors ({}):
-str_zapret_helper_error_item={} - {}
-str_zapret_helper_valid_item={} - {}
-str_zapret_helper_exhausted_title=Hosts with no working strategy ({}):
-str_zapret_helper_exhausted_item={} - {}
-str_zapret_helper_unjudged_title=Hosts without a Zapret verdict ({}):
-str_zapret_helper_summary=Effectiveness: {}% · {} · {} · {} · {} · {}
 
 // Helper runtime settings ([HELPER])
-str_helper_pool_title=Helper thread pool
 str_helper_pool_description=How many hosts zapret-helper checks in parallel (1..64, default 20).
 Each worker does a plain GET: the body is read and discarded, a host counts as working only if traffic actually flows. The pool resizes live, no service restart.
 Few threads (1..5) — the queue drains slowly, verdicts lag and auto_strategy rotates longer.
 Many (40+) — spikes network and CPU load; on a weak link checks start hitting timeouts.
 10..30 is enough for most. Stored in [HELPER], survives reboots.
-str_helper_recheck_min_title=Full recheck period
 str_helper_recheck_min_description=How often the helper rechecks ALL known hosts, in minutes (5..180, default 30).
 Plain integers only, no suffixes. On expiry every host is requeued at once.
 Frequent (5..10) — fresh verdicts, but constant background traffic and load.
 Rare (120+) — quiet, but OK/FAIL verdicts stay stale long after a network or strategy change.
 Applies immediately, the next cycle already uses the new period.
-str_helper_errors_progress_min_title=Aggressive recheck of fresh errors
 str_helper_errors_progress_min_description=How many minutes after the first error a host is rechecked aggressively, with no pauses (1..30, default 3). Plain integers only, no suffixes.
 During the hot phase every pass requeues the host with no throttling.
 So a failed host recovers fast once the strategy or network heals.
 Short window (1) — less check spam; long (20+) — stubborn hammering of sick hosts.
 Pairs with the next parameter: once the hot phase ends, the interval above kicks in.
-str_helper_errors_recheck_sec_title=Stale-error recheck interval
 str_helper_errors_recheck_sec_description=Stale errors are rechecked at most once per N seconds (5..300, default 30).
 Plain integers only, no suffixes. Guards against an endless dead-host loop.
 Small (5) — revived hosts are noticed faster, but more background noise.
@@ -310,20 +295,12 @@ Test results will be shown on the main screen as a list of accessible domains.
 This helps quickly verify that the selected configuration is working and, if needed, rerun automatic configuration selection.
 
 // DNS proxy (AdGuard DnsLibs, unblock_dns service)
-str_checkbox_enable_dns_proxy_title=DNS proxy
-str_checkbox_enable_dns_proxy_description=System DNS over encrypted servers (DoH): all resolution bypasses the ISP.
 When enabled, Unblock starts the unblock_dns service and points adapter DNS at 127.0.0.1.
 When disabled, DNS settings are restored.
-str_dns_proxy_servers_title=DNS servers
-str_dns_proxy_servers_description=Each line is a DNS server address (DoH/DoT/QUIC or a plain IP). The first server is primary, the rest are fallbacks. The "Reset to defaults" button restores the built-in list.
 Examples: https://dns.geohide.ru:8443/dns-query or tls://dns.adguard.com
-str_dns_proxy_bootstrap_title=Bootstrap
 str_dns_proxy_bootstrap_description=Plain DNS servers, comma-separated; used to resolve the address of DoH/DoT servers (hostname to IP only). Defaults: {}. Press Enter to apply.
 str_dns_proxy_timeout_title=Query timeout
 str_dns_proxy_timeout_description=Seconds to wait for a DNS server response (1–120). Private resolvers like GeoHide stall now and then — raise it if you see errors. Press Enter to apply.
-str_input_dns_proxy_custom_placeholder=Add a server (e.g. https://cloudflare-dns.com/dns-query) and press Enter
-str_input_test_upstream_title=Server check
-str_input_test_upstream_description=Server line to check with the button below.
 The check runs through unblock_dns — AdguardDns64.dll must sit next to it or you will see a load error.
 str_button_test_upstream_title=Check server
 str_button_reset_defaults_title=Reset to defaults
@@ -334,36 +311,25 @@ str_task_dns_proxy_title=Applying DNS proxy
 str_task_dns_proxy_test_title=Checking DNS server
 
 // Setting common enable local proxy telegram
-str_checkbox_enable_proxy_tg_title=Proxy for Telegram
-str_checkbox_enable_proxy_tg_description=Local proxy for Telegram
 Creates a proxy server on your device. It is TgWsProxy software adapted for Unblock. It does not connect to external servers and works locally to bypass blocks.
 str_button_proxy_link_tg_title=Connect proxy to Telegram
 str_button_proxy_copy_link_tg_title=Copy link
 str_b_proxy_tg_apply=Apply settings
 
 // Setting tg ws proxy
-str_proxy_tg_host_title=Host
 str_proxy_tg_host_description=Address the proxy listens on. Default is {} — works locally only.
 
-str_proxy_tg_port_title=Port
 str_proxy_tg_port_description=Proxy server port. Default is {}. Used for the Telegram connection too.
 
-str_proxy_tg_dc_ip_1_title=Datacenter 1
 str_proxy_tg_dc_ip_1_description=IP address of Telegram's first datacenter.
 
-str_proxy_tg_dc_ip_2_title=Datacenter 2
 str_proxy_tg_dc_ip_2_description=IP address of Telegram's second datacenter.
 
-str_proxy_tg_dc_ip_3_title=Datacenter 3
 str_proxy_tg_dc_ip_3_description=IP address of Telegram's third datacenter.
 
-str_proxy_tg_dc_ip_4_title=Datacenter 4
 str_proxy_tg_dc_ip_4_description=IP address of Telegram's fourth datacenter.
 
-str_proxy_tg_cfproxy_domain_title=Cloudflare domain
-str_proxy_tg_cfproxy_domain_description=Cloudflare Worker domain the proxy runs through. Used to bypass blocking.
 
-str_proxy_tg_apply_description=Applies changed proxy settings: stops the service, restarts it with new parameters and connects to Telegram.
 
 // Setting checkbox unblock enable services
 str_unblock_enable_discord_title=Discord
@@ -422,13 +388,6 @@ str_select_engine_title=Bypass engine
 str_select_engine_description=Zapret2 is the main engine with adaptive rotation and helper. Classic Zapret uses static strategies without helper.
 
 // Engine status line
-str_status_engine_running=▶ Running: {}
-str_status_engine_running_rate=▶ Running: {} · ↓ {} · ↑ {}
-str_status_engine_running_issue=⚠ Running: {} · ↓ {} · ↑ {} — {}
-str_status_engine_stopped=⏹ Engine stopped
-str_status_engine_stopped_reason=⏹ Engine stopped: {} (click for the report)
-str_status_engine_vpn_paused=⏸ Zapret paused: an active VPN tunnel was detected
-str_status_engine_vpn_paused_name=⏸ Zapret paused: «{}» is up
 
 // Setting strategy version
 str_select_version_strategy_title=Strategy list version
@@ -449,8 +408,6 @@ What Unblock can do:
 • DNS blocking bypass (DNS) — uses the system hosts file to substitute addresses before the request reaches your ISP's DNS servers.
 • Local proxy for Telegram — creates a proxy server on your device to bypass Telegram blocking.
 
-str_tutorial_quick_start_title=Quick start
-str_tutorial_quick_start_steps=1. Open the Zapret tab, choose the bypass engine (Zapret2 is the main one, classic Zapret uses static strategies) and enable the services you need, for example YouTube.
 2. Click «Auto-config Zapret» — the program will find a working configuration on its own.
 3. Wait for the selection to finish. If resources are available, the «Configuration selected» window will appear — click «Yes» to finish.
 4. Everything works — enjoy the internet!
@@ -526,8 +483,6 @@ str_tutorial_maintenance_description=• «Check for updates at startup» — au
 • The «About» tab — support and feedback links, version and update check.
 
 // Tutorial tour
-str_tutorial_tour_start_title=Interactive tutorial
-str_tutorial_tour_start_description=Take a short tour of the Unblock interface. We'll show what each element does and how to use it.
 str_tutorial_tour_start_button=▶ Start tutorial
 
 str_tour_intro_title=Welcome to Unblock!
@@ -610,14 +565,10 @@ str_tour_fake_bin_description=Classic Zapret only: picks the fake-packet profile
 str_tour_stop_title=⏹ Stop Zapret
 str_tour_stop_description=Stops the running bypass service.
 
-str_tour_engine_rate_title=Engine status
-str_tour_engine_rate_description=Shows which engine is running and the live traffic rate through Zapret.
 
 str_tour_custom_lists_title=Custom lists
 str_tour_custom_lists_description=Manual lists: extra hosts to bypass, IP sets, and exclusion lists (domains and IPs that go direct).
 
-str_tour_helper_summary_title=Config effectiveness
-str_tour_helper_summary_description=Zapret2 only: the config effectiveness — the share of working hosts among the judged ones (valid / judged). Updates live during auto-config and testing.
 
 str_tour_helper_settings_title=Helper settings
 str_tour_helper_settings_description=Zapret2 helper runtime: worker pool size, recheck interval, and error progress/recheck timings. Applied to the running helper right away.
@@ -631,11 +582,7 @@ str_tour_dns_proxy_description=Local encrypted DNS (DoH/DoT) proxy: all resoluti
 str_tour_dns_servers_title=DNS servers
 str_tour_dns_servers_description=Upstream resolvers: the first is primary, the rest are fallbacks. Plain DNS, DoH and DoT addresses are supported.
 
-str_tour_dns_bootstrap_title=Bootstrap
-str_tour_dns_bootstrap_description=Plain DNS used only to resolve the hostname of DoH/DoT servers. Editable in case the ISP blocks the defaults.
 
-str_tour_dns_timeout_title=Query timeout
-str_tour_dns_timeout_description=How long to wait for an upstream response, in seconds.
 
 str_tour_dns_test_title=Check server
 str_tour_dns_test_description=Checks whether the typed DNS server responds. The result opens in a separate window.
@@ -838,7 +785,6 @@ str_card_ladder_title=Strategy ladder
 str_ladder_empty=no confirmed hosts
 
 // Autopick card
-str_pick_expected=Expected hosts: {}
 str_pick_running=The scan runs in the background and does not block the window. If the service does not come up, the scan stops.
 str_pick_stage_change=Switching the config
 str_pick_stage_probe=Probing the config
@@ -861,6 +807,7 @@ str_zapret_metric_hosts_alive= / {} live
 str_zapret_metric_engine=Bypass engine
 str_zapret_engine_wrapper=SvcHost wrapper
 str_zapret_spark_ping=latency
+str_zapret_spark_ping_unit=ms
 str_zapret_spark_nodata=no data
 str_zapret_nodata=no data
 str_zapret_kbps=KB/s
@@ -1011,19 +958,15 @@ str_task_changelog_title=Refreshing the changelog
 
 // DNS / Telegram cards
 str_card_dns_state_title=Service state
-str_card_dns_bootstrap_title=Shared bootstrap
 str_card_dns_test_title=Server check
-str_dns_counters=Queries: {} · From cache: {} · Errors: {}
 str_card_tg_proxy_title=Proxy
 str_card_tg_settings_title=Settings
 
 // Verdicts board + orb
-str_card_unblock_settings_title=Settings
 str_verdict_col_valid=Valid
 str_verdict_col_check=Checking
 str_verdict_col_err=Errors
 str_verdict_col_ex=Exhausted
-str_verdict_banner=alive {} · dead {} · checking {}
 str_verdict_legend_valid={}% valid · {}
 str_verdict_legend_check={} checking
 str_verdict_legend_err={} errors
@@ -1037,9 +980,6 @@ str_verdict_more=Show more ({} of {})
 str_verdict_note_valid=VALID · {}
 str_verdict_note_err=ERR · {}
 str_verdict_note_ex=EXHAUSTED · {}
-str_verdict_hosts=Hosts {} / {} alive
-str_verdict_filter_title=Host filter
-str_verdict_filter_description=Show only hosts containing the typed text.
 str_orb_meta=effectiveness
 str_orb_state_ok=WORKING
 str_orb_state_weak=WEAK
@@ -1050,7 +990,6 @@ str_orb_state_paused=PAUSED
 // About cards
 str_card_about_title=About
 str_card_about_new_title=What's new
-str_card_about_new_text=The changelog and version history live in the GitHub Releases section.
 
 // Throughput spark
 str_spark_down=download

@@ -385,31 +385,6 @@ export class UiZapretHelper
 	std::shared_ptr<Ui> _ui;
 	std::string			_root;
 
-	// Hosts currently being checked by zapret-helper
-	UL_LIST(_list_helper_checking);
-	std::vector<std::string> _last_helper_checking;
-	std::string				 _last_helper_checking_title;
-
-	// Hosts that have been checked by zapret-helper at least once
-	UL_LIST(_list_helper_seen);
-	std::vector<std::string> _last_helper_seen;
-
-	// Valid hosts with confirmed strategy (zapret statistics)
-	UL_LIST(_list_helper_valid);
-	std::vector<std::pair<std::string, std::string>> _last_helper_valid;
-
-	// Hosts with current errors
-	UL_LIST(_list_helper_error);
-	std::vector<std::pair<std::string, std::string>> _last_helper_error;
-
-	// Hosts fully tried on every strategy (dead, nothing left to attempt)
-	UL_LIST(_list_helper_exhausted);
-	std::vector<std::pair<std::string, std::string>> _last_helper_exhausted;
-
-	// Hosts the helper tried, but Lua never judged (no valid/error/exhausted)
-	UL_LIST(_list_helper_unjudged);
-	std::vector<std::string> _last_helper_unjudged;
-
 	// Live effectiveness line removed: the orb carries the percentage.
 
 	// Strategy ladder: strategy x confirmed hosts (helperValidHosts) plus the
@@ -463,24 +438,12 @@ public:
 	// Cheap: touches the DOM only on change.
 	void setVisible(bool visible);
 
-	void updateChecking();
-	void updateSeen();
-	void updateValid();
-	void updateError();
-	void updateExhausted();
-	void updateUnjudged();
 	void updateSummary();
 	void updateLadder();
 
 private:
 	std::string _sel(std::string_view tail) const { return _root + std::string{ tail }; }
 
-	void _initHelperChecking();
-	void _initHelperSeen();
-	void _initHelperValid();
-	void _initHelperError();
-	void _initHelperExhausted();
-	void _initHelperUnjudged();
 	void _initHelperSummary();
 	void _initHelperLadder();
 	void _syncLadder();
@@ -620,6 +583,14 @@ export class UiZapretPage
 	std::string _last_fact_best;
 	std::string _last_svc_count;
 	std::string _last_ap_config;
+
+	// Simple-mode hero rows: last rendered title/desc, written only on change.
+	std::string _last_s_engine_t;
+	std::string _last_s_engine_d;
+	std::string _last_s_helper_t;
+	std::string _last_s_helper_d;
+	std::string _last_s_dns_t;
+	std::string _last_s_dns_d;
 
 	// Masonry: the two columns and the cards in their DOM order. Height packing
 	// mirrors the mock's packMasonry().

@@ -1224,93 +1224,10 @@
 	}
 }
 
-/* ---------- in-card progress (ProgressPanel) ---------- */
-
-.progress_panel {
-	display: none;
-}
-
-.progress_panel.show {
-	display: block;
-}
-
 .steps {
 	display  : flex;
 	gap      : 8px;
 	flex-wrap: wrap;
-}
-
-/* ---------- engine status line ---------- */
-
-.status {
-	display      : none;
-	align-items  : center;
-	gap          : 8px;
-	margin-top   : 6px;
-	padding      : 9px 11px;
-	border-radius: 12px;
-	border       : 1px solid var(--stroke);
-	background   : rgba(120, 150, 255, 0.05);
-	font-size    : 12.5px;
-	color        : var(--text-dim);
-	cursor       : pointer;
-}
-
-.status.show {
-	display: flex;
-}
-
-.status .status_dot {
-	width        : 8px;
-	height       : 8px;
-	min-width    : 8px;
-	border-radius: 50%;
-	background   : var(--text-faint);
-	flex         : 0 0 auto;
-}
-
-.status.status_active .status_dot {
-	background: var(--ok);
-	box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.16);
-}
-
-.status.status_warning .status_dot {
-	background: var(--warn);
-	box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.16);
-}
-
-.status.status_active .status_text {
-	color: #c8ffe9;
-}
-
-.status.status_warning .status_text {
-	color: #ffe9c2;
-}
-
-/* ---------- helper host lists (UL_LIST) ---------- */
-
-.helper_lists {
-	display              : grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap                  : 10px;
-	margin-top           : 12px;
-}
-
-.helper_lists .list_ul {
-	padding: 10px 12px;
-	margin : 0;
-}
-
-.helper_lists .list_ul h2 {
-	margin       : 0 0 6px;
-	font-size    : 12px;
-	white-space  : nowrap;
-	overflow     : hidden;
-	text-overflow: ellipsis;
-}
-
-.helper_lists .list_ul ul {
-	max-height: 160px;
 }
 
 /* ---------- live log console ---------- */
@@ -1346,10 +1263,6 @@
 
 .console .lv-warn {
 	color: var(--warn);
-}
-
-.console .lv-bad {
-	color: var(--bad);
 }
 
 .console .lv-dim {

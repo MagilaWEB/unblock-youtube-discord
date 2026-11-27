@@ -12,7 +12,6 @@ import core.utils;
 import dom;
 import dom.utils_saucer;
 import ui.widget_input;
-import ui.widget_list_ul;
 import ui.widget_text;
 
 UiZapretHelper::UiZapretHelper(std::shared_ptr<Ui> ui, std::string_view root) : _ui(std::move(ui)), _root(root)
@@ -47,12 +46,6 @@ void UiZapretHelper::setVisible(bool visible)
 			widget->hide();
 	};
 
-	toggle(_list_helper_checking);
-	toggle(_list_helper_seen);
-	toggle(_list_helper_valid);
-	toggle(_list_helper_error);
-	toggle(_list_helper_exhausted);
-	toggle(_list_helper_unjudged);
 	toggle(_helper_pool);
 	toggle(_helper_recheck_min);
 	toggle(_helper_errors_progress_min);
@@ -174,11 +167,6 @@ void UiZapretHelper::_syncLadder()
 	_ladder->setRows(std::move(rows));
 }
 
-void UiZapretHelper::_initHelperChecking()
-{
-	_list_helper_checking->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_checking_title", 0, 0 }());
-}
-
 std::span<const UiZapretHelper::HelperSettingDef> UiZapretHelper::helperSettingDefs()
 {
 	// Defaults mirror HelperConfig::defaults() (src/helper/config.cppm).
@@ -244,171 +232,6 @@ void UiZapretHelper::_initHelperSettings()
 	);
 
 	_pushHelperSettings();
-}
-
-void UiZapretHelper::updateChecking()
-{
-	if (!_list_helper_checking->isCreate())
-		return;
-
-	// Unique among the helper lists: this one is fed by instant CHECKING/
-	// DONE edges, while seen/valid/error/exhausted ride the 500ms snapshots.
-	// Ui::update() ticks at ~33Hz and the in-check set rotates as workers
-	// start/finish, so rebuilding the scrollable <ul> every tick made the
-	// list strobe (and reset its scroll). Match the snapshot cadence: the
-	// list still reads edges, but only repaints twice a second.
-	LIMIT_UPDATE(HelperChecking, .5f, {
-		auto hosts = _ui->unblock()->helperCheckingHosts();
-		std::ranges::sort(hosts);
-
-		// Pool load snapshot from the helper (authoritative counts): per-host
-		// edges below stay truthful now that verdict snapshots no longer spam
-		// O(N) datagrams per lua packet and drown them on loopback.
-		const auto stats	= _ui->unblock()->helperStats();
-		const bool snapshot = stats.in_check != 0 || stats.queued != 0 || stats.known != 0 || hosts.empty();
-		// The macro body is a preprocessor argument: a braced initializer with
-		// commas would split it, so this call keeps the utils::format form.
-		const auto title	= utils::format(
-			Localization::Str{ "str_zapret_helper_checking_title" }(),
-			snapshot ? stats.in_check : hosts.size(),
-			snapshot ? stats.queued : 0
-		);
-
-		if (title != _last_helper_checking_title)
-		{
-			_last_helper_checking_title = title;
-			_list_helper_checking->setTitle(title);
-		}
-
-		if (hosts == _last_helper_checking)
-			return;
-
-		_last_helper_checking = hosts;
-
-		_list_helper_checking->clear();
-		for (auto& host : _last_helper_checking)
-			_list_helper_checking->createLi(Localization::Str{ host });
-	})
-}
-
-void UiZapretHelper::_initHelperSeen()
-{
-	_list_helper_seen->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_seen_title", 0 }());
-}
-
-void UiZapretHelper::updateSeen()
-{
-	if (!_list_helper_seen->isCreate())
-		return;
-
-	auto hosts = _ui->unblock()->helperSeenHosts();
-	std::ranges::sort(hosts);
-
-	if (hosts == _last_helper_seen)
-		return;
-
-	_last_helper_seen = hosts;
-
-	_list_helper_seen->setTitle(Localization::Str{ "str_zapret_helper_seen_title", hosts.size() }());
-	_list_helper_seen->clear();
-	for (auto& host : hosts)
-		_list_helper_seen->createLi(Localization::Str{ host });
-}
-
-void UiZapretHelper::_initHelperValid()
-{
-	_list_helper_valid->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_valid_title", 0 }());
-}
-
-void UiZapretHelper::updateValid()
-{
-	if (!_list_helper_valid->isCreate())
-		return;
-
-	auto entries = _ui->unblock()->helperValidHosts();
-	std::ranges::sort(entries);
-
-	if (entries == _last_helper_valid)
-		return;
-
-	_last_helper_valid = entries;
-
-	_list_helper_valid->setTitle(Localization::Str{ "str_zapret_helper_valid_title", entries.size() }());
-	_list_helper_valid->clear();
-	for (auto& [host, strategy] : entries)
-		_list_helper_valid->createLiSuccess(Localization::Str{ "str_zapret_helper_valid_item", host, strategy }(), true);
-}
-
-void UiZapretHelper::_initHelperError()
-{
-	_list_helper_error->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_error_title", 0 }());
-}
-
-void UiZapretHelper::updateError()
-{
-	if (!_list_helper_error->isCreate())
-		return;
-
-	auto entries = _ui->unblock()->helperErrorHosts();
-	std::ranges::sort(entries);
-
-	if (entries == _last_helper_error)
-		return;
-
-	_last_helper_error = entries;
-
-	_list_helper_error->setTitle(Localization::Str{ "str_zapret_helper_error_title", entries.size() }());
-	_list_helper_error->clear();
-	for (auto& [host, strategy] : entries)
-		_list_helper_error->createLiSuccess(Localization::Str{ "str_zapret_helper_error_item", host, strategy }());
-}
-
-void UiZapretHelper::_initHelperExhausted()
-{
-	_list_helper_exhausted->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_exhausted_title", 0 }());
-}
-
-void UiZapretHelper::updateExhausted()
-{
-	if (!_list_helper_exhausted->isCreate())
-		return;
-
-	auto entries = _ui->unblock()->helperExhaustedHosts();
-	std::ranges::sort(entries);
-
-	if (entries == _last_helper_exhausted)
-		return;
-
-	_last_helper_exhausted = entries;
-
-	_list_helper_exhausted->setTitle(Localization::Str{ "str_zapret_helper_exhausted_title", entries.size() }());
-	_list_helper_exhausted->clear();
-	for (auto& [host, strategy] : entries)
-		_list_helper_exhausted->createLiSuccess(Localization::Str{ "str_zapret_helper_exhausted_item", host, strategy }());
-}
-
-void UiZapretHelper::_initHelperUnjudged()
-{
-	_list_helper_unjudged->create(_sel(" #zapret_helper_lists"), Localization::Str{ "str_zapret_helper_unjudged_title", 0 }());
-}
-
-void UiZapretHelper::updateUnjudged()
-{
-	if (!_list_helper_unjudged->isCreate())
-		return;
-
-	auto hosts = _ui->unblock()->helperUnjudgedHosts();
-	std::ranges::sort(hosts);
-
-	if (hosts == _last_helper_unjudged)
-		return;
-
-	_last_helper_unjudged = hosts;
-
-	_list_helper_unjudged->setTitle(Localization::Str{ "str_zapret_helper_unjudged_title", hosts.size() }());
-	_list_helper_unjudged->clear();
-	for (auto& host : hosts)
-		_list_helper_unjudged->createLi(Localization::Str{ host });
 }
 
 void UiZapretHelper::updateSummary()

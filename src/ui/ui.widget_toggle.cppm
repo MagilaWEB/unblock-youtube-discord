@@ -14,12 +14,14 @@ export class Toggle final : public BaseElement
 	ui::dom::Element _icon;
 	ui::dom::Element _name_label;
 	ui::dom::Element _hint_label;
+	ui::dom::Element _description;	  // hover pop-up, lives in <body> (info_description)
 	bool			 _state{ false };
 
 	void _apply();
 
 public:
 	Toggle(std::string_view name);
+	~Toggle() override;
 
 	void create(std::string_view selector, Localization::Str title, Localization::Str description, bool first = false);
 	void addEventClick(std::function<bool(JSArgs)>&& callback);

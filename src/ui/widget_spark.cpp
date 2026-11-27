@@ -165,7 +165,7 @@ void Spark::createLegend(std::string_view selector)
 	ping_item.append(_ping_value);
 
 	auto ping_unit = ui::dom::create("span");
-	ping_unit.text(" мс");
+	ping_unit.text(" " + Localization::Str{ "str_zapret_spark_ping_unit" }());
 	ping_item.append(ping_unit);
 
 	_legend.append(ping_item);

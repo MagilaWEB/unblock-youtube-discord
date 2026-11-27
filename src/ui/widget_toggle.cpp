@@ -16,6 +16,14 @@ Toggle::Toggle(std::string_view name) : BaseElement(name)
 	_tutorial_type = "checkbox";
 }
 
+Toggle::~Toggle()
+{
+	// The hover pop-up lives in <body>, outside _root: removing the toggle must
+	// take it along or it stays orphaned in the document.
+	_description.remove();
+	_root.remove();
+}
+
 void Toggle::create(std::string_view selector, Localization::Str title, Localization::Str description, bool first)
 {
 	auto parent = ui::dom::querySelector(selector);
@@ -52,11 +60,11 @@ void Toggle::create(std::string_view selector, Localization::Str title, Localiza
 	switch_el.addClass("switch");
 	_root.append(switch_el);
 
-	auto p_description = ui::dom::create("p");
-	p_description.addClass("info_description").text(description());
-	ui::dom::body().append(p_description);
+	_description = ui::dom::create("p");
+	_description.addClass("info_description").text(description());
+	ui::dom::body().append(_description);
 
-	_root.hoverPopup(p_description, "info_description_active");
+	_root.hoverPopup(_description, "info_description_active");
 
 	_root.on(
 		ui::dom::Event::Click,
