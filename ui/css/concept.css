@@ -1525,6 +1525,13 @@
 	display: block;
 }
 
+/* The bootstrap input is not wrapped in .fld, so give its container a flex
+   context of its own: .field is flex:1 and in a plain block parent an input
+   keeps its default ~20ch width, clipping a longer value. */
+#dns_bootstrap_body {
+	display: flex;
+}
+
 .dns-list {
 	display       : flex;
 	flex-direction: column;
