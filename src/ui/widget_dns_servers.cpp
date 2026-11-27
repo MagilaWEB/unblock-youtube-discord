@@ -12,6 +12,7 @@ import core.utils;
 import dom;
 import dom.utils_saucer;
 import ui.widget_base_element;
+import ui.widget_list_util;
 
 namespace
 {
@@ -160,15 +161,8 @@ void DnsServers::_renderItems()
 			ui::dom::Event::Click,
 			[this](std::string action, js::Value) -> bool
 			{
-				constexpr std::string_view kPrefix{ "remove:" };
-				if (!action.starts_with(kPrefix))
-					return false;
-
-				int		   handle = -1;
-				const auto number = std::string_view{ action }.substr(kPrefix.size());
-				if (const auto [ptr, ec] = std::from_chars(number.data(), number.data() + number.size(), handle);
-					ec == std::errc{} && ptr == number.data() + number.size())
-					_removeByButton(handle);
+				if (const auto handle = ui::widget_list::removeHandle(action))
+					_removeByButton(*handle);
 
 				return false;
 			},
@@ -183,16 +177,15 @@ void DnsServers::_renderItems()
 
 void DnsServers::_removeByButton(int handle)
 {
-	const auto it = std::ranges::find_if(_remove_btns, [&](const auto& btn) { return btn.handle() == handle; });
-	if (it == _remove_btns.end())
+	const auto index = ui::widget_list::buttonIndex(_remove_btns, handle);
+	if (!index)
 		return;
 
-	const auto index = static_cast<std::size_t>(std::distance(_remove_btns.begin(), it));
-	if (index >= _items.size())
+	if (*index >= _items.size())
 		return;
 
-	const std::string removed = _items[index];
-	_items.erase(_items.begin() + static_cast<std::ptrdiff_t>(index));
+	const std::string removed = _items[*index];
+	_items.erase(_items.begin() + static_cast<std::ptrdiff_t>(*index));
 	_renderItems();
 	_notifyChange("remove", removed);
 }
