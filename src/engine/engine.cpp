@@ -267,6 +267,42 @@ coco::stray Engine::_start(saucer::application* app)
 	co_await app->finish();
 }
 
+namespace
+{
+	// Content type by extension: the UI folder is plain files on disk, and a
+	// script or stylesheet served as text/html is refused or mis-sniffed by the
+	// browser (the whole page used to come back as text/html).
+	std::string schemeMime(const std::filesystem::path& path)
+	{
+		const std::string ext = path.extension().string();
+		if (ext == ".html")
+			return "text/html";
+		if (ext == ".js")
+			return "text/javascript";
+		if (ext == ".css")
+			return "text/css";
+		if (ext == ".json")
+			return "application/json";
+		if (ext == ".svg")
+			return "image/svg+xml";
+		if (ext == ".png")
+			return "image/png";
+		if (ext == ".jpg" || ext == ".jpeg")
+			return "image/jpeg";
+		if (ext == ".gif")
+			return "image/gif";
+		if (ext == ".ico")
+			return "image/x-icon";
+		if (ext == ".woff")
+			return "font/woff";
+		if (ext == ".woff2")
+			return "font/woff2";
+		if (ext == ".ttf")
+			return "font/ttf";
+		return "application/octet-stream";
+	}
+}	 // namespace
+
 void Engine::_setupScheme(saucer::smartview& view)
 {
 	// Serve interface files from the "ui" folder via the ui://root/... scheme.
@@ -300,8 +336,10 @@ void Engine::_setupScheme(saucer::smartview& view)
 			exec.resolve(
 				saucer::scheme::response{
 					.data	 = saucer::stash::from(std::move(data)),
-					.mime	 = "text/html",
-					.headers = {},
+					.mime	 = schemeMime(file_path),
+					// Files are re-read from disk on every request: never let
+					// WebView2 serve a stale copy of the UI after a rebuild.
+					.headers = { { "Cache-Control", "no-store" } },
 					.status	 = 200,
 				}
 			);
