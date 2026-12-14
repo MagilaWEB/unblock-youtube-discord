@@ -77,6 +77,9 @@ str_base_testing_url_success=Basic test successful, starting full test...
 str_root_directory_error=Invalid application path: [{}]
 The application cannot work correctly if the path contains spaces or Cyrillic characters. This is a limitation of the Windows Service Manager. Please move the program to a path that contains only Latin characters and no spaces.
 
+str_root_directory_temp=Invalid application path: [{}]
+Unblock is running from a temporary folder. Temporary folders cannot be used: Windows cleans them up periodically and the bypass services stop starting. Extract the archive to a permanent folder (for example, C:\unblock) and run engine.exe from there.
+
 // Success url
 str_success_url=Successful access: {}
 

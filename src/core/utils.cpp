@@ -360,3 +360,28 @@ bool utils::copyToClipboard(std::string_view utf8_str)
 	CloseClipboard();
 	return true;
 }
+
+bool utils::isTemporaryPath(const std::filesystem::path& path, const std::filesystem::path& temp_root)
+{
+	// Windows paths are case-insensitive, and GetTempPath may return a different
+	// case than the working directory.
+	const auto lower = [](std::wstring text)
+	{
+		std::ranges::transform(text, text.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+		return text;
+	};
+
+	const std::wstring candidate = lower(path.lexically_normal().wstring());
+	std::wstring	   root		 = lower(temp_root.lexically_normal().wstring());
+
+	while (!root.empty() && (root.back() == L'\\' || root.back() == L'/'))
+		root.pop_back();
+
+	// Compare by path component: "C:\temp" is not under "...\AppData\Local\Temp".
+	const bool under_temp = !root.empty() && candidate.size() >= root.size() && candidate.starts_with(root)
+						 && (candidate.size() == root.size() || candidate[root.size()] == L'\\' || candidate[root.size()] == L'/');
+
+	// WinRAR unpacks into "<temp>\Rar$EXa<pid>.<n>" and deletes it together
+	// with the archive preview window.
+	return under_temp || candidate.contains(L"rar$");
+}

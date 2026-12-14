@@ -39,4 +39,9 @@ export namespace utils
 
 	/** Copies UTF-8 text to the Windows clipboard. Returns false on failure. */
 	bool copyToClipboard(std::string_view utf8_str);
+
+	/** Returns true when the path is a throwaway install location: under the
+	 *  system temp root or inside a WinRAR preview folder (Rar$...). Services
+	 *  must never be registered from such a path - Windows wipes it. */
+	bool isTemporaryPath(const std::filesystem::path& path, const std::filesystem::path& temp_root);
 }

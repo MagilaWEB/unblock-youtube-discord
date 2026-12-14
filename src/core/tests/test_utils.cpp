@@ -228,3 +228,27 @@ TEST_CASE("utils::isValidNetwork invalid IPv6", "[utils][network]")
 	CHECK_FALSE(utils::isValidNetwork(":1"));
 	CHECK_FALSE(utils::isValidNetwork("1:"));
 }
+
+TEST_CASE("utils::isTemporaryPath: temp root and WinRAR preview folders", "[utils][path]")
+{
+	const std::filesystem::path temp_root = R"(C:\Users\user\AppData\Local\Temp)";
+
+	CHECK(utils::isTemporaryPath(temp_root / "Rar$EXa11904.20655.rartemp" / "unblock", temp_root));
+	CHECK(utils::isTemporaryPath(temp_root / "unblock", temp_root));
+	CHECK(utils::isTemporaryPath(temp_root / "unblock", temp_root / ""));
+	CHECK(utils::isTemporaryPath(R"(D:\Rar$DIa1234.5678\unblock)", temp_root));
+
+	CHECK_FALSE(utils::isTemporaryPath(R"(C:\unblock)", temp_root));
+	// A plain "temp" component is a normal permanent folder, not %TEMP%.
+	CHECK_FALSE(utils::isTemporaryPath(R"(C:\temp\unblock)", temp_root));
+	// Prefix matching must stop at a path component boundary.
+	CHECK_FALSE(utils::isTemporaryPath(R"(C:\Users\user\AppData\Local\Temporary\unblock)", temp_root));
+}
+
+TEST_CASE("utils::isTemporaryPath: comparison is case-insensitive", "[utils][path]")
+{
+	const std::filesystem::path temp_root = R"(C:\Users\User\AppData\Local\Temp)";
+
+	CHECK(utils::isTemporaryPath(R"(c:\users\user\appdata\local\temp\unblock)", temp_root));
+	CHECK(utils::isTemporaryPath(R"(C:\unblock\RAR$EXa1.2)", temp_root));
+}
