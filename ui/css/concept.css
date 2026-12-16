@@ -97,6 +97,10 @@
 	flex-wrap    : wrap;
 }
 
+.card-head h2 {
+	margin: 0;
+}
+
 .card-head .spacer {
 	flex: 1;
 }
@@ -1468,11 +1472,22 @@
 	margin-top: 18px;
 }
 
+#verdicts_card .card-head {
+	margin-bottom: 8px;
+}
+
+#verdicts_card .hintline {
+	max-width  : 80ch;
+	margin     : 0 0 14px;
+	color      : var(--text-dim);
+	font-size  : 12.5px;
+	line-height: 1.5;
+}
+
 .verdict_board {
 	display       : flex;
 	flex-direction: column;
-	gap           : 16px;
-	margin-bottom : 16px;
+	gap           : 14px;
 }
 
 .dot {
@@ -1691,7 +1706,14 @@
 
 .verdict-filter {
 	width    : 100%;
-	max-width: 260px;
+	max-width: 240px;
+	padding  : 8px 12px;
+	font-size: 12px;
+}
+
+.verdict-filter:disabled {
+	cursor : default;
+	opacity: 0.5;
 }
 
 /* ---------- DNS page (view-dns) ---------- */
