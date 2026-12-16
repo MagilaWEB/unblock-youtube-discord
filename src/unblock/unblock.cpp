@@ -237,9 +237,9 @@ std::optional<Technology> Unblock::runningTechnology()
 bool Unblock::vpnPaused()
 {
 	// The helper re-asserts this key every couple of seconds, so its freshness
-	// is the liveness proof. Asking the SCM instead made the pause flicker off:
-	// Service::isRun() falls back to a cached "not running" while its lock is
-	// busy, and one such read hid a real pause from the UI.
+	// is the liveness proof. Asking the SCM instead would make the pause flicker
+	// off: Service::isRun() falls back to a cached "not running" while its lock
+	// is busy, and one such read hides a real pause from the UI.
 	auto& ipc = IPCSignals::get();
 
 	auto age = ipc.latestAge("zapret.vpn_paused");
@@ -630,7 +630,6 @@ void Unblock::startService(Technology technology)
 
 	eng.start([this] { return vpnPaused(); });
 
-	// Uptime metric: the bypass is up from here.
 	_zapret_started = std::chrono::steady_clock::now();
 
 	_refreshServiceReport(technology);
@@ -644,7 +643,6 @@ void Unblock::startService(Technology technology)
 	// for the helper bind race.
 	pushHelperConfig();
 
-	// send domain list to zapret-helper
 	_helper.sendHostList(testHostNames());
 }
 

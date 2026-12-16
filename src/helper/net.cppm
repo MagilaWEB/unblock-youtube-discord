@@ -26,18 +26,15 @@ public:
 	UdpSocket(const UdpSocket&)			   = delete;
 	UdpSocket& operator=(const UdpSocket&) = delete;
 
-	/** Create the socket. */
 	bool create();
 	/** Bind the socket to a port on INADDR_ANY. */
 	bool bind(u32 port) const;
-	/** Switch the socket to non-blocking mode. */
 	bool nonBlocking() const;
-	/** Grow kernel send/receive buffers (loopback storms of tiny helper
-	 *  datagrams overflowed the defaults and the UI undercounted). */
+	/** Grow kernel send/receive buffers: loopback storms of tiny helper
+	 *  datagrams overflow the defaults and the UI undercounts. */
 	bool setBufferSize(int bytes) const;
-	/** Bound local port (htons order), 0 if not bound. */
+	/** Bound local port in host byte order, 0 if not bound. */
 	u32	 localPort() const;
-	/** Send a datagram to the given address. */
 	void sendTo(std::string_view message, u32 ip, u32 port) const;
 	/** Receive a datagram, returns its length (<=0 - no data). */
 	int	 recvFrom(char* buffer, int buffer_size, sockaddr_in& from) const;

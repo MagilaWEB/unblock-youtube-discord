@@ -95,8 +95,8 @@ namespace
 	// The service a Service Control Manager record is about: its EventData
 	// carries the name in param1. A substring search over the whole record is
 	// not enough - "zapret2" is a substring of "zapret2_helper", so a crash of
-	// the helper was collected as evidence against the engine (issue #132) and
-	// the verdict blamed the wrong service.
+	// the helper would be taken as evidence against the engine and blame the
+	// wrong service.
 	std::string scmRecordService(std::string_view xml)
 	{
 		constexpr std::string_view marker = "Name='param1'>";
@@ -115,8 +115,8 @@ namespace
 		if (const auto named = scmRecordService(record.xml); !named.empty())
 			return toLower(named) == toLower(service);
 
-		// A record shape without param1 (another provider or event id): keep the
-		// old substring test rather than dropping evidence we cannot read.
+		// A record shape without param1 (another provider or event id): keep a
+		// substring test rather than dropping evidence we cannot read.
 		return iContains(record.message, service) || iContains(record.xml, service);
 	}
 
@@ -230,13 +230,9 @@ std::string DiagnosticReport::fullText() const
 
 std::string DiagnosticReport::issueText() const
 {
-	// Cause description for a GitHub issue: the verdict, the summary (failure
-	// stage, Win32 code, process exit code, lifetime) and the plain raw facts -
-	// codes, paths, live service state, registration. The issue stays readable
-	// even when the reporter never attaches the file, which is what actually
-	// happens in the field. The noisy evidence (event log records, the probe
-	// output) and the checklist stay in logs/service-report.txt, which the body
-	// asks for above the fold.
+	// Verdict, summary and the plain raw facts: readable even when the
+	// reporter never attaches the report file. Noisy evidence and the
+	// checklist stay in logs/service-report.txt.
 	std::string text = verdict;
 
 	if (!summary.empty())
@@ -508,6 +504,8 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		if (!evidence.install_path.empty() && (event.message.contains(evidence.install_path) || event.xml.contains(evidence.install_path)))
 			defender_blocked = true;
 
+	// Only Defender events that mention our install path count as a block; any
+	// other record stays a warning in the list.
 	if (evidence.defender_events.empty())
 	{
 		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_defender_empty"));
@@ -586,9 +584,8 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 	// live start type, or the SCM's own refusal with ERROR_SERVICE_DISABLED.
 	// The error is what remains after our own repair: the start path re-asserts
 	// SERVICE_AUTO_START before retrying, so by report time the registration
-	// reads healthy while the start that failed had been refused for being
-	// disabled (issue #132 - there the verdict went to a crash record of
-	// another service instead).
+	// can read healthy while the start that failed was refused for being
+	// disabled.
 	if (evidence.registration_known && evidence.start_type == SERVICE_DISABLED)
 	{
 		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_disabled"));
@@ -970,8 +967,7 @@ namespace
 
 	// Everything of ours lives under the install root: bin/ holds the helper and
 	// the dns service, binaries/ the engines and the driver. A path outside the
-	// root belongs to another build - comparing with binaries/ alone flagged our
-	// own zapret_helper.exe from bin/ as a foreign process.
+	// root belongs to another build.
 	std::string installRootPrefix()
 	{
 		std::string root = toLower(Core::get().binariesPath().parent_path().string());
@@ -982,8 +978,8 @@ namespace
 
 	// SCM returns a driver's path in the device namespace ("\??\C:\..."), so the
 	// prefix has to go before the path can be compared with the install root -
-	// otherwise our own driver reads as a foreign one (issue #132). The
-	// extended-length form ("\\?\") is stripped for the same reason.
+	// otherwise our own driver reads as a foreign one. The extended-length
+	// form ("\\?\") is stripped for the same reason.
 	bool driverPathUnderRoot(std::string_view path, std::string_view root)
 	{
 		auto normalize = [](std::string_view value)
@@ -1145,9 +1141,8 @@ namespace
 				const std::string full = fullPathOf(entry.th32ProcessID);
 
 				// A process name alone is not proof: without the path we cannot
-				// tell our own service from a foreign copy, and guessing made the
-				// report blame ourselves. Only a known path outside the install
-				// root is a conflict.
+				// tell our own service from a foreign copy. Only a known path
+				// outside the install root is a conflict.
 				if (full.empty())
 					continue;
 

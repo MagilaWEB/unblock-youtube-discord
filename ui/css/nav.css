@@ -149,7 +149,7 @@
 	box-shadow   : 0 14px 28px -16px rgba(79, 125, 255, 1);
 }
 
-/* The active item is a filled circle now; the left bar is not needed. */
+/* The active item is a filled circle, so the left bar marker stays hidden. */
 .nav-item#active::before {
 	display: none;
 }

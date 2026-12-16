@@ -21,8 +21,8 @@ TEST_CASE("parseDnsPin tolerates surrounding whitespace", "[dns][pins]")
 
 TEST_CASE("parseDnsPin rejects inverted IP->domain order", "[dns][pins]")
 {
-	// The old discord.list mistake: must not parse, otherwise the hosts
-	// line would be written backwards and ignored by Windows.
+	// Inverted order must not parse: the hosts line would otherwise be
+	// written backwards and ignored by Windows.
 	CHECK_FALSE(parseDnsPin("162.159.138.232->updates.discord.com").has_value());
 }
 

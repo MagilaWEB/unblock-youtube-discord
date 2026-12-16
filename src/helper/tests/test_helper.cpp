@@ -36,7 +36,6 @@ public:
 		return it == helper._exhausted_hosts.end() ? std::string{} : it->second.strategy;
 	}
 
-	// helpers for ErrorInfo
 	std::string errorStrategy(const std::string& host) const
 	{
 		auto it = helper._error_hosts.find(host);
@@ -678,7 +677,7 @@ TEST_CASE("idleStep error host stale >=5min throttles to 5min", "[helper][idle][
 	t.idleStep();
 	CHECK_FALSE(t.queue().contains("stale.com"));
 
-	// after 5min passes: move lastQueued 6 min ago again
+	// Simulate 5 minutes passing: make the host stale again.
 	t.setErrorTimes("stale.com", now - std::chrono::minutes(6), now - std::chrono::minutes(6));
 	t.idleStep();
 	CHECK(t.queue().contains("stale.com"));
@@ -796,9 +795,9 @@ TEST_CASE("CONFIG: live pool resize with running workers does not hang", "[helpe
 	ZapretHelperTest t;
 	t.startWorkers(2);
 	REQUIRE(t.poolThreads() == 2);
-	// Queue is empty so workers only wait. Resize must retire them via the
-	// pool epoch and start the new generation. Joining threads that wait on
-	// !_running deadlocked the main loop and killed the helper on Apply.
+	// Queue is empty so workers only wait. Resize must retire the current
+	// generation through the pool epoch and start a new one; joining threads
+	// that wait on !_running deadlocks the main loop and kills the helper.
 	t.handleMessage("CONFIG:pool_size=4;recheck_interval_min=30;errors_recheck_sec=30");
 	CHECK(t.poolSize() == 4);
 	CHECK(t.poolThreads() == 4);
@@ -1014,7 +1013,7 @@ TEST_CASE("makeStatsSignal format", "[helper][stats]")
 
 TEST_CASE("makePingSignal format", "[helper][ipc]")
 {
-	// New protocol field: probe latency for the UI "отклик" metric.
+	// Probe latency field for the UI response-time metric.
 	ZapretHelperTest t;
 	CHECK(t.makePingSignal(21.4) == "LATEST:zapret_ping:21");
 	CHECK(t.makePingSignal(0.0) == "LATEST:zapret_ping:0");

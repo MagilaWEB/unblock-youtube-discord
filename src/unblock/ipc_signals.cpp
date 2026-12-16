@@ -8,7 +8,7 @@ import ext.windows;
 import core.debug;
 
 // s_addr is a member-name macro in <winsock2.h> that a module cannot carry;
-// redefine it locally (same expansion) so the field access reads as before.
+// redefine it locally (same expansion) for the field access.
 #define s_addr S_un.S_addr
 
 IPCSignals& IPCSignals::get()
@@ -52,7 +52,7 @@ IPCSignals::~IPCSignals()
 
 	if (_sock)
 	{
-		// dummy packet to wake up recvfrom
+		// Dummy packet to wake up recvfrom.
 		sockaddr_in loopback{};
 		loopback.sin_family		 = AF_INET;
 		loopback.sin_port		 = htons(9'999);

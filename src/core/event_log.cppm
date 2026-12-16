@@ -15,8 +15,7 @@ export struct EventLogRecord
 };
 
 /** Runs an XPath query against a Windows event log channel (e.g. "System").
- *  Results come back newest first, at most max_records of them. Returns
- * an
+ *  Results come back newest first, at most max_records of them. Returns an
  *  empty vector and logs a warning when the channel cannot be queried; a
  *  disabled log is not an error here. */
 export std::vector<EventLogRecord> queryEventLog(std::string_view channel, std::string_view xpath, u32 max_records = 64);

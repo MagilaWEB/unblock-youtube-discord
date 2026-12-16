@@ -16,8 +16,8 @@ TEST_CASE("update version ignores the redirect without a release", "[update][ver
 
 TEST_CASE("update version survives the current release page markup", "[update][version]")
 {
-	// The release page links its tag like this, and the attribute the old parser
-	// required (data-tab-item="i0code-tab") is not in the markup anymore.
+	// Tag link as rendered on the release page: the href alone identifies the
+	// version, with no extra data attribute required.
 	constexpr std::string_view line{
 		R"(<a href="/MagilaWEB/unblock-youtube-discord/tree/v1.8.0" data-view-component="true" class="Link Link--muted">)"
 	};

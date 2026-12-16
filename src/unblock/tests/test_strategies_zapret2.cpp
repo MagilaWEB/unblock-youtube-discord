@@ -32,8 +32,8 @@ TEST_CASE("normalizeFinalLine expands service ports", "[zapret2][ports]")
 	t.optionalServices({ "discord" });
 
 	// Every zapret2 config carries these macros in its whitelist lines;
-	// without the expansion winws2 lost every service port and never
-	// intercepted the voice/game traffic at all.
+	// without the expansion winws2 misses every service port and never
+	// intercepts voice/game traffic.
 	std::string line = "--wf-tcp=80,443,%DiscordPort%,%GamePort%";
 	t.normalize(line);
 	CHECK(line == "--wf-tcp=80,443,2053,2083,2087,2096,8443");
@@ -117,12 +117,10 @@ TEST_CASE("older strategy configs use the shared blocks", "[zapret2][templates]"
 	CHECK(contains("--template=START_QUIC"));		 // plans stay in the config
 }
 
-// 1.5.0 never switched to %TEMPLATES_HEAD%: it keeps its own header, so the
-// blob definitions living in the shared HEAD do not reach it. The voice drover
-// inlined into that set references JUNK_00/JUNK_01, whose definitions sat only
-// in the shared header, and every 1.5.0 config shipped two blobs that did not
-// exist (_blob_init_to_zapret warned at load). The definitions are now inline
-// in each 1.5.0 header; this keeps them there when a plan changes.
+// 1.5.0 keeps its own header instead of %TEMPLATES_HEAD%, so blobs defined
+// only in the shared HEAD do not reach it. Every blob referenced by a 1.5.0
+// config must be defined inline in its header; a plan change that drops a
+// definition breaks winws2 load.
 TEST_CASE("1.5.0 strategy configs define every blob they reference", "[zapret2][templates]")
 {
 	StrategiesZapret2Test t;
@@ -216,11 +214,11 @@ TEST_CASE("youtube streaming gets its own QUIC profile ahead of the generic one"
 	CHECK(index_of("--out-range=-n4") < generic);
 	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=12") < generic);
 
-	// The generic UDP/443 profile lives in [END] now: its %BLOCKLIST% resolves
-	// to all.list and it no longer disappears when youtube is off. Section
-	// markers are not part of the assembled args, so the youtube run is bounded
-	// by the stream profile and the END TCP profile - the run itself must not
-	// carry quic_initial, and the profile must sit past the END one.
+	// The generic UDP/443 profile lives in [END]: its %BLOCKLIST% resolves to
+	// all.list and it stays active when youtube is off. Section markers are
+	// not part of the assembled args, so the youtube run is bounded by the
+	// stream profile and the END TCP profile - the run itself must not carry
+	// quic_initial, and the profile must sit past the END one.
 	const auto youtube_end = index_of("--filter-tcp=80,443");
 	const auto end_tls	   = index_of("--import=START_TLS");
 	REQUIRE(youtube_end < args.size());
@@ -275,11 +273,11 @@ TEST_CASE("1.4.16 keeps the youtube QUIC profile ahead of the generic one", "[za
 	CHECK(index_of("--out-range=-n4") < generic);
 	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=12") < generic);
 
-	// The generic UDP/443 profile lives in [END] now: its %BLOCKLIST% resolves
-	// to all.list and it no longer disappears when youtube is off. Section
-	// markers are not part of the assembled args, so the youtube run is bounded
-	// by the stream profile and the END TCP profile - the run itself must not
-	// carry quic_initial, and the profile must sit past the END one.
+	// The generic UDP/443 profile lives in [END]: its %BLOCKLIST% resolves to
+	// all.list and it stays active when youtube is off. Section markers are
+	// not part of the assembled args, so the youtube run is bounded by the
+	// stream profile and the END TCP profile - the run itself must not carry
+	// quic_initial, and the profile must sit past the END one.
 	const auto youtube_end = index_of("--filter-tcp=80,443");
 	const auto end_tls	   = index_of("--import=START_TLS");
 	REQUIRE(youtube_end < args.size());
@@ -294,9 +292,9 @@ TEST_CASE("1.4.16 keeps the youtube QUIC profile ahead of the generic one", "[za
 }
 
 // The generic UDP/443 profile lives in [END] and covers every blocklisted host,
-// so it must outlive a configuration without youtube: while it sat inside the
-// [youtube] section, switching youtube off dropped it from the assembled args
-// and left the QUIC flows of every other service undesynced.
+// so it must survive a configuration without youtube: if it only lived in the
+// [youtube] section, turning youtube off would drop it from the assembled args
+// and leave the QUIC flows of other services undesynced.
 TEST_CASE("generic QUIC profile survives with youtube off", "[zapret2][templates]")
 {
 	StrategiesZapret2Test t;
@@ -358,11 +356,11 @@ TEST_CASE("1.5.0 keeps the youtube QUIC profile ahead of the generic one", "[zap
 	CHECK(index_of("--out-range=-n4") < generic);
 	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=12") < generic);
 
-	// The generic UDP/443 profile lives in [END] now: its %BLOCKLIST% resolves
-	// to all.list and it no longer disappears when youtube is off. Section
-	// markers are not part of the assembled args, so the youtube run is bounded
-	// by the stream profile and the END TCP profile - the run itself must not
-	// carry quic_initial, and the profile must sit past the END one.
+	// The generic UDP/443 profile lives in [END]: its %BLOCKLIST% resolves to
+	// all.list and it stays active when youtube is off. Section markers are
+	// not part of the assembled args, so the youtube run is bounded by the
+	// stream profile and the END TCP profile - the run itself must not carry
+	// quic_initial, and the profile must sit past the END one.
 	const auto youtube_end = index_of("--filter-tcp=80,443");
 	const auto end_tls	   = index_of("--import=START_TLS");
 	REQUIRE(youtube_end < args.size());
@@ -494,8 +492,8 @@ TEST_CASE("1.6.0 strategy without wssize gets no wssize global options", "[zapre
 	CHECK(std::ranges::count(args, std::string{ "--ipcache-lifetime=8400" }) == 0);
 }
 
-// Every strategy must stay unique across configs: the new wssize_fixer
-// strategies in super_c and super_d differ in both scale and strategy number.
+// Every strategy must stay unique across configs: the wssize_fixer strategies
+// in super_c and super_d differ in both scale and strategy number.
 TEST_CASE("wssize_fixer strategies are unique between super_c and super_d", "[zapret2][wssize]")
 {
 	auto load_wssize_fixer = [](std::string_view file)

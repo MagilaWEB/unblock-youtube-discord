@@ -29,7 +29,6 @@ import unblock.auto_strategy_runner;
 
 namespace
 {
-
 	std::string formatUptime(std::chrono::seconds total)
 	{
 		auto secs = total.count();
@@ -81,8 +80,8 @@ namespace
 			 + countListLines(user / "ip-set" / file);
 	}
 
-	// "N хост / хоста / хостов" — Russian plural picked from the count; the US
-	// keys collapse _2/_5 to "hosts".
+	// Russian plural form for "N hosts" picked from the count; the US keys
+	// collapse _2/_5 to "hosts".
 	std::string serviceHostsLabel(size_t count)
 	{
 		const size_t mod100 = count % 100;
@@ -447,6 +446,7 @@ void UiZapretPage::_applyTechnology(Technology technology)
 {
 	_technology = technology;
 	const std::string engine_name{ toStringView(technology) };
+
 	_ui->userConfig()->writeSectionParameter("REMEMBER_CONFIGURATION", "engine", engine_name);
 	_select_engine->setSelectedOptionValue(engine_name);
 
@@ -585,7 +585,7 @@ void UiZapretPage::updateServices()
 void UiZapretPage::_applyServiceState(const std::string& name, const std::shared_ptr<Toggle>& check_box, bool force)
 {
 	// Falls back to the widget state itself so an unknown service keeps
-	// whatever is on screen (same as the old inline logic).
+	// whatever is on screen.
 	bool want = check_box->getState();
 	if (auto result = _ui->userConfig()->parameterSection<bool>("UNBLOCK", "enable_" + name))
 		want = result.value();
@@ -1062,8 +1062,8 @@ void UiZapretPage::updateState()
 
 	LIMIT_UPDATE(ZapretMetrics, 1.F, { _updateMetrics(running); });
 	// The console drains on every tick: a mutex swap plus an early return when
-	// nothing arrived, so the old four-second throttle only made the "live" log
-	// lag behind the log file.
+	// nothing arrived; throttling would only make the "live" log lag behind the
+	// log file.
 	_updateConsole();
 
 	// Masonry: repack while the measured card heights are still settling
@@ -1125,8 +1125,8 @@ void UiZapretPage::_packMasonry()
 			// lands in the first column uncounted, the first two visible take
 			// the two columns, every next one goes to the shorter column (+16px
 			// gap). Three cards keep a fixed column so balancing can never drift
-			// them: 4 «Служба и драйвер» right, 5 «Лестница» left, 6 «Живой
-			// лог» right (the mock's last pair).
+			// them: 4 "Service and driver" right, 5 "Ladder" left, 6 "Live log"
+			// right (the mock's last pair).
 			constexpr std::array<int, 7> pinned{ -1, -1, -1, -1, 1, 0, 1 };
 			constexpr double			 c_column_gap{ 16.0 };	  // px between stacked cards
 
@@ -1228,6 +1228,7 @@ void UiZapretPage::_updateConsole()
 			level_class = "lv-info";
 
 		el.addClass(level_class).text(line.text);
+
 		_log_body.append(el);
 		_log_nodes.push_back(el);
 	}
@@ -1373,7 +1374,7 @@ void UiZapretPage::_updateBestFact()
 
 void UiZapretPage::_updateServiceInfo()
 {
-	// "Служба и драйвер" card: real service/binary/driver/report values.
+	// "Service and driver" card: real service/binary/driver/report values.
 	const std::string service_name{ toStringView(_technology) };
 	setTextIfChanged(_svc_info_service, _last_svc_info, service_name + " · " + Localization::Str{ "str_service_info_wrapper" }());
 
@@ -1720,7 +1721,7 @@ void UiZapretPage::_pickOnProgress()
 {
 	// Verdicts are arriving on live traffic: the probe stage is up. The verdict
 	// line keeps the card's own running hint; the steps and counters carry the
-	// live state instead of the old modal description.
+	// live state.
 	setStep(_ap_step1, "done");
 	setStep(_ap_step2, "run");
 }
@@ -1827,7 +1828,7 @@ void UiZapretPage::_syncPickCounters()
 
 	// Counts are over the expected host list the round actually judges, not
 	// every host the helper has ever seen: the probe card must agree with
-	// "Ожидаемые хосты" and not run past it with hosts from live traffic.
+	// "Expected hosts" and not run past it with hosts from live traffic.
 	const auto in_expected = [this](const std::string& host) { return _pick_expected_hosts.contains(host); };
 
 	const auto valid =

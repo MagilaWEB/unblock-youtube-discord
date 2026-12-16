@@ -12,13 +12,16 @@ namespace ui::dom::tour
 
 	PanelPos placePanel(const Rect& target, const Size& viewport, const Size& panel, double gap, double margin)
 	{
-		const double vw = viewport.w, vh = viewport.h;
-		const double pw = panel.w, ph = panel.h;
+		const double vw = viewport.w;
+		const double vh = viewport.h;
+		const double pw = panel.w;
+		const double ph = panel.h;
 
 		const double space_left	 = target.left - margin - gap;
 		const double space_right = vw - target.right() - margin - gap;
 
-		double pleft, ptop;
+		double pleft;
+		double ptop;
 		if (space_left >= pw || space_right >= pw)
 		{
 			if (target.left + target.width / 2 > vw / 2)

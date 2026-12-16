@@ -254,9 +254,9 @@ static LONG CALLBACK vectored_exception_handler(PEXCEPTION_POINTERS pExceptionIn
 	// HRESULT-severity exceptions COM/RPC raise to be caught by SEH up the
 	// stack — WebView2/UIAutomation throws 0x8001'010D
 	// RPC_E_CANTCALLOUT_ININPUTSYNCCALL exactly that way. A vectored handler
-	// runs before SEH, so terminating here turned a handled callout failure into
-	// a bogus crash. The unhandled filter below still reports them if nobody
-	// catches.
+	// runs before SEH, so terminating here would turn a handled callout failure
+	// into a bogus crash. The unhandled filter below still reports them if
+	// nobody catches.
 	if ((code & 0xC0'00'00'00U) != 0xC0'00'00'00U)
 		return EXCEPTION_CONTINUE_SEARCH;
 

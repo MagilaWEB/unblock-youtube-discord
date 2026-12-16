@@ -20,9 +20,9 @@ UiZapretHelper::UiZapretHelper(std::shared_ptr<Ui> ui, std::string_view root) : 
 
 void UiZapretHelper::initialize()
 {
-	// Host lists (checking/seen/valid/error/exhausted/unjudged) no longer live
-	// on the Zapret tab: they belong to the "Verdikty" board and are created
-	// elsewhere. Here only the summary grid and the settings remain.
+	// Host lists (checking/seen/valid/error/exhausted/unjudged) belong to the
+	// "Verdicts" board and are created elsewhere; here only the summary grid
+	// and the settings remain.
 	_initHelperSettings();
 	_initHelperSummary();
 	_initHelperLadder();
@@ -54,8 +54,8 @@ void UiZapretHelper::setVisible(bool visible)
 
 void UiZapretHelper::_initHelperSummary()
 {
-	// The numeric effectiveness line is gone: the orb carries the percentage,
-	// the kv-grid carries the counts. Only the grid handles are bound here.
+	// Only the grid handles are bound here; the orb carries the percentage and
+	// the kv-grid carries the counts.
 	_kv_queued	  = ui::dom::querySelector("#zapret_kv_queued");
 	_kv_valid	  = ui::dom::querySelector("#zapret_kv_valid");
 	_kv_error	  = ui::dom::querySelector("#zapret_kv_error");
@@ -220,8 +220,8 @@ void UiZapretHelper::_initHelperSettings()
 
 	_helper_pool->addTutorialStep("str_tour_helper_settings_title", "str_tour_helper_settings_description", 12);
 
-	// "Применить": the concept helper card keeps an explicit apply action
-	// next to the settings (the inputs also commit on Enter).
+	// "Apply": the concept helper card keeps an explicit apply action next to
+	// the settings (the inputs also commit on Enter).
 	_helper_apply->create(_sel(" #zapret_helper_actions"), "str_helper_apply");
 	_helper_apply->addEventClick(
 		[this](JSArgs)
@@ -240,8 +240,7 @@ void UiZapretHelper::updateSummary()
 		return;
 
 	// Live helper counts as kv rows (queued / valid / error / exhausted /
-	// unjudged). The numeric effectiveness sentence is gone — the orb shows the
-	// percentage.
+	// unjudged).
 	LIMIT_UPDATE(HelperSummary, 1.F, {
 		const auto valid	 = _ui->unblock()->helperValidHosts().size();
 		const auto error	 = _ui->unblock()->helperErrorHosts().size();

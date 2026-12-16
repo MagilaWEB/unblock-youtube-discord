@@ -667,8 +667,8 @@ export using ::_pclose;
 export using ::ctime_s;
 
 // The C streams are macros in <stdio.h>, and a macro cannot cross a module
-// boundary. Variables with the same names are exported instead, so a call site
-// reads as it did before (`freopen_s(..., stdin)`); the macro is removed first,
+// boundary. Variables with the same names are exported instead, so call sites
+// read naturally (`freopen_s(..., stdin)`); the macro is removed first,
 // otherwise the declarations below would expand into it. They are dynamically
 // initialized (__acrt_iob_func is not constexpr), so nothing may read them
 // during static initialization.

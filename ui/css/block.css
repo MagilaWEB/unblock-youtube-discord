@@ -1,5 +1,5 @@
-/* Card look lives in base.css (design tokens). This file only keeps the
-   tutorial-specific spacing that used to sit here. */
+/* Card look lives in base.css (design tokens); this file keeps the
+   tutorial-specific spacing. */
 
 main article#tutorial .block {
 	padding: 18px 22px;

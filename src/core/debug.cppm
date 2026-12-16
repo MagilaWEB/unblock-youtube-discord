@@ -102,7 +102,6 @@ private:
 		// so the crash message + stack trace appear once as the last log entry.
 		Debug::fatalErrorMessage(msg.c_str());
 
-		// Automatically open a GitHub issue with a crash report.
 		openGitHubIssue(Localization::Str{ "str_issue_crash_title", utils::format("0x{:08X}", 0u) }(), buildCrashIssueBody(readLogTail(30)));
 
 		Debug::s_log.close();
@@ -223,14 +222,14 @@ public:
 		_msg(MessageTypes::Please, message, args...);
 	}
 
-	/** Display error message and exit in certain conditions */
+	/** Log an error; throws when s_error_fatal is set (debug builds). */
 	template<typename... Args>
 	static void error(std::string_view message, Args&&... args)
 	{
 		_msg(MessageTypes::Error, message, args...);
 	}
 
-	/** Display error message and exit anyway */
+	/** Log a fatal error and abort control flow. */
 	template<typename... Args>
 	[[noreturn]] static void fatal(std::string_view message, Args&&... args)
 	{
@@ -238,7 +237,7 @@ public:
 		std::unreachable();
 	}
 
-	/** Check condition and throw warning if it fails */
+	/** Log a warning if the condition fails. */
 	template<typename... Args>
 	static void check(bool condition, std::string_view message, Args&&... args)
 	{
@@ -246,7 +245,7 @@ public:
 			warning(message, args...);
 	}
 
-	/** Check condition and throw error if it fails */
+	/** Log an error if the condition fails. */
 	template<typename... Args>
 	static void verify(bool condition, std::string_view message, Args&&... args)
 	{
@@ -254,7 +253,7 @@ public:
 			error(message, args...);
 	}
 
-	/** Check condition and fatal if it fails */
+	/** Log a fatal error if the condition fails. */
 	template<typename... Args>
 	static void assertion(bool condition, std::string_view message, Args&&... args)
 	{

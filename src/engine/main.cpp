@@ -59,9 +59,9 @@ static bool requestElevation()
 	return true;
 }
 
-// Полная уборка без интерфейса: её зовёт деинсталлятор установщика, прежде чем
-// снести файлы. Приложение знает про службы, драйвер WinDivert, hosts-пины и
-// возврат адаптерам их DNS — дублировать это в Inno не нужно.
+// Full cleanup without UI: the installer uninstaller calls it before deleting
+// files. The app knows about services, the WinDivert driver, hosts pins and
+// returning DNS to the adapters — no need to duplicate that in Inno.
 static int uninstall()
 {
 	Unblock unblock;

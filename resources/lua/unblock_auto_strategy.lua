@@ -1,229 +1,236 @@
--- auto_strategy — адаптивный перебор стратегий для обхода DPI
--- Автор: MagilaWEB (МогилныйПатчер)
+-- auto_strategy - adaptive DPI bypass strategy ladder
+-- Author: MagilaWEB
 --
--- Принцип: helper (zapret_helper.exe) не выносит вердиктов. Он — насос и
--- исполнитель: Lua — единственный судья по пакетным уликам. На провале Lua
--- один раз на соединение просит helper сделать CHECK:<host> — свежее
--- соединение через текущую стратегию рождает новые пакеты. Положительный
--- вердикт (VALID) — только по ответу сервера, а не по helper OK.
+-- Principle: the helper (zapret_helper.exe) makes no verdicts. It is a pump
+-- and executor; Lua is the only judge, by packet evidence. On failure Lua
+-- asks the helper once per connection to run CHECK:<host>: a fresh connection
+-- through the current strategy produces new packets. A positive verdict
+-- (VALID) is only the server's answer, not a helper OK.
 --
--- ВАЖНО: профили обязаны отдавать этому инстансу весь трафик потока.
--- Внутрипрофильные фильтры zapret2 (--payload/--in-range/--out-range)
--- действуют на все последующие десинки, поэтому узкий --payload должен
--- стоять ПОСЛЕ auto_strategy (перед стратегиями). Иначе судья видит только
--- ClientHello, не может заметить троттлинг и никогда не шлёт VALID.
--- Монитору нужны --payload=all и --in-range=a; --out-range можно оставить
--- узким (поток байт сервера всё равно считается conntrack'ом), а стратегии —
--- на узком --payload.
+-- IMPORTANT: profiles must pass all traffic of the flow to this instance.
+-- In-profile zapret2 filters (--payload/--in-range/--out-range) apply to all
+-- following desyncs, so a narrow --payload must come AFTER auto_strategy
+-- (before the strategies). Otherwise the judge sees only the ClientHello,
+-- cannot notice throttling and never sends VALID. The monitor needs
+-- --payload=all and --in-range=a; --out-range may stay narrow (the server
+-- byte stream is counted by conntrack anyway), while strategies use the
+-- narrow --payload.
 --
--- Как работает:
---   1. Сначала пробуем прямое соединение (direct, nstrategy = 0). Если оно
---      ответило, хост остаётся на нём: номер 0 не пишется в рейтинг
---      (auto_rate_strategy), поэтому такой хост помнится флагом direct_ok и
---      держит direct во главе кандидатов. Иначе хост, которому обход не нужен,
---      после первого же сбоя уезжал на дез-стратегию и начинал подмешивать
---      фейковые пакеты в рабочее соединение. Провалившийся direct помечается
---      испробованным и возвращается только после полного круга. Потоковым
---      семействам (googlevideo) это не достаётся: у них выбором владеет замер
---      скорости, а удачное окно на direct доказывает только то, что шейпер
---      пропустил первый бурст.
---   2. TCP: стратегия привязывается к соединению (crec.nstrategy): смена
---      записи хоста не меняет вердикты и инстансы уже открытых потоков, а
---      старый поток после переключения помечается detached и больше не судится
---      (stateful-инстансы вроде wssize_fixer при этом доигрывают свою
---      стратегию до конца соединения). Вердикты по пакетам — ретрансмиссия до
---      первых данных, RST в начале рукопожатия и DPI-redirect (http_reply
---      302/307). RST шлётся только в момент реального переключения, а не на
---      каждый ретрансмит, и с правильным ifout интерфейса. Ретрансмиссия
---      судится только до ответа сервера (crec.handshake_ok): на живом
---      соединении это обычная потеря, а не перерезанный DPI путь — голосовые
---      и API-потоки до гейта в 4096 байт серверных данных не доходят никогда,
---      и каждый их сбой уводил стратегию из-под работающего соединения (а
---      звонок Discord после этого рвётся). Работающий TCP подтверждается
---      ответом сервера (п. 3), а троттлинг после рукопожатия ловит
---      throttle-судья (conntrack-счётчик байт сервера,
---      track.pos.server.pbcounter): потоковые хосты (googlevideo, fbcdn) судятся по
---      скорости и на TLS, и на QUIC (п. 5), а обычный TCP (API, long-poll) —
---      нет, он низкоскоростной по природе. Одно соединение докладывает
---      провал не чаще раза в 2 секунды, счётчик fails сбрасывается по времени
---      (time), настоящим успехом или свежим подтверждением другого потока
---      (окно c_success_guard защищает рабочую стратегию от серии неудачных
---      новых соединений).
---   3. Положительный вердикт — входящий tls_server_hello/http_reply плюс
---      прикладные данные после запроса (app_seen). Само рукопожатие ответом не
---      считается: сервер пожал руку и замолчал — соединение не подтверждается,
---      и серия провалов не обнуляется, иначе «открывшийся, но мёртвый» сайт
---      навсегда закреплял бы стратегию. Для потоковых хостов (googlevideo) и
---      QUIC рукопожатия тем более мало: успех ставит только здоровое окно
---      скорости.
---   3b. Рейтинг стратегий (в пределах плана и прогона winws2) — затухающий
---      скор: подтверждение даёт +1, провал — минус, и скор лениво тает по
---      времени (полураспад ~10 минут). Свежесть важнее стажа: стратегия,
---      которая постепенно перестала работать, сползает сама, а не сидит на
---      пьедестале вечно. Охват (сколько разных хостов подтвердили) и замер
---      скорости тоже учитываются только свежие (TTL); скорость копит EWMA по
---      замерам потоковых хостов, поэтому обычные, ничего не измеряющие хосты
---      берут данные видео. Кандидаты — одна лестница: скор убыв., при равенстве
---      скорость (у потоковых наоборот, скорость первична), ничьи — по номеру.
---      Никогда не подтверждавшиеся начинают с нуля и стоят внизу, так что
---      «вниз по рейтингу вплоть до ни разу не успешных» выходит само. Провал
---      на одном хосте штрафует план только когда провалились 2 разных хоста —
---      одиночный кривой SNI не роняет стратегию всем. Провал не клампится в
---      ноль, а уходит в минус (до c_score_floor) и так же затухает, чтобы
---      провалившиеся стратегии не возвращались вровень с непробованными.
---      Подтверждения рейтингуются не чаще раза в c_confirm_cooldown на пару
---      хост+стратегия, потоковое соединение подтверждается тремя хорошими
---      окнами подряд; THROTTLE дополнительно штрафует стратегию сильнее и
---      сбрасывает её скорость и last_good.
---      Работающая стратегия — не финал: у потоковых свежий замер скорости
---      доступной (не tried) стратегии выше текущего в 1.3 раза уводит запись
---      на неё (auto_upgrade_strategy), не чаще раза в c_upgrade_cooldown;
---      старое соединение при этом остаётся на своей привязанной стратегии.
---      После c_handshake_sweep_cap подряд провалов рукопожатия (только если
---      хост уже подтверждался или уже прошёл полный круг: новому хосту даётся
---      один полный свип, чтобы найти поздние стратегии 19/22/23) перебор
---      останавливается, запись паркуется на лучшей из оставшихся и уходит на
---      паузу с сохранением tried. Для ни разу не подтверждавшихся хостов пауза
---      растёт экспоненциально до c_dead_pause_max, так что мёртвый endpoint не
---      гоняет 38 стратегий каждую минуту.
---      Полный перебор без успеха паркует запись на лучшем по лестнице и
---      помечает EXHAUSTED (TCP) с кулдауном time секунд.
---   4. host_name неизвестен (чистый IP helper проверить не может): та же
---      пакетная логика, но насос CHECK не шлётся.
---   5. UDP (QUIC, STUN, WireGuard, ...) — helper не умеет проверять UDP:
---      никакой связи с helper, всё решает пакетная логика. Состояние своё:
---      autostate.auto_strategy_udp[host], свой счётчик fails и своя очередь
---      успехов (рейтинг отдельный на каждый план). Детект как в zapret2
---      (process_udp_fail): успех — новые пакеты сервера (для первого
---      вердикта — больше udp_in), фейл — udp_out исходящих подряд без новых
---      пакетов сервера. Вердикты перезаряжаемые: срабатывают на смене
---      состояния, не чаще одного раза на udp_out исходящих пакетов
---      (водяной знак udp_judged_client в lua_state соединения). Для QUIC
---      дополнительно работает throttle-окно: сервер отвечает, но медленно,
---      поэтому молчание такого потока не ловит... но мёртвую стратегию
---      ловит silence: если клиент шлёт, а сервер молчит udp_silence секунд —
---      это провал (backed-off QUIC клиент до udp_out пакетов не доживает,
---      а пауза в потоке не наказывается: надо, чтобы клиент говорил).
---      Долгоживущие потоки (голос Discord, WireGuard) перебирают стратегии
---      без переподключения. Голосовой план помечается udp_voice=1: в тихом
---      канале сервер молчит, пока никто не говорит, поэтому после первого
---      ответа пакетный счётчик голос больше не судит — иначе рабочая
---      стратегия валится за каждый промежуток без речи.
---   6. Все стратегии перебраны (exhausted) → EXHAUSTED хелперу, парковка на
---      лучшей по замеренной скорости стратегии и кулдаун time секунд:
---      полный прогон уже доказал, что лучше не будет, а немедленный новый
---      круг только рвёт сеть.
---   7. Таймеры — пульс READY и метр скорости; вердикты по троттлингу
---      считаются на пакетах, потому что без пакетов нет и улик.
+-- How it works:
+--   1. Direct (nstrategy = 0) is tried first. If it answers, the host stays
+--      on it: number 0 is not written to the rating (auto_rate_strategy), so
+--      the host is remembered by the direct_ok flag and keeps direct at the
+--      head of the candidates; otherwise a host that needs no bypass would
+--      drift onto a desync strategy after its first failure. A failed direct
+--      is marked tried and returns only after a full sweep. Streaming
+--      families (googlevideo) do not get this: their choice is owned by the
+--      speed meter, and a lucky direct window only proves the shaper let the
+--      first burst through.
+--   2. TCP: the strategy is pinned to the connection (crec.nstrategy): a host
+--      record change does not alter verdicts and instances of already open
+--      flows, and the old flow is marked detached after a switch and is no
+--      longer judged (stateful instances like wssize_fixer still finish their
+--      strategy to the end of the connection). Packet verdicts: retransmission
+--      before first data, RST early in the handshake and DPI-redirect
+--      (http_reply 302/307). RST is sent only at a real switch, not on every
+--      retransmission, and with the right ifout interface. Retransmission is
+--      judged only before the server reply (crec.handshake_ok): on a live
+--      connection it is ordinary loss, not a DPI-cut path (voice and API
+--      flows never reach the 4096-byte server-data gate, and every failure
+--      pulled the strategy out from under a working connection, breaking a
+--      Discord call). A working TCP is confirmed by the server reply (item 3),
+--      and throttling after the handshake is caught by the throttle judge
+--      (conntrack server byte counter, track.pos.server.pbcounter): streaming
+--      hosts (googlevideo, fbcdn) are judged by speed on both TLS and QUIC
+--      (item 5), while ordinary TCP (API, long-poll) is not - low-rate by
+--      nature. One connection reports a failure at most once per 2 seconds;
+--      the fails counter is reset by time (time), by a real success or by a
+--      fresh confirmation of another flow (c_success_guard protects a working
+--      strategy from a burst of failed new connections).
+--   3. A positive verdict is an incoming tls_server_hello/http_reply plus
+--      application data after the request (app_seen). The handshake alone is
+--      not an answer: the server shook hands and went quiet - the connection
+--      is not confirmed and the failure streak is not reset, otherwise an
+--      "opens but dead" site would pin the strategy forever. For streaming
+--      hosts (googlevideo) and QUIC a handshake is even less: only a healthy
+--      speed window confirms.
+--   3b. Strategy rating (per plan and winws2 run) is a decayed score:
+--      confirmation gives +1, failure subtracts, and the score decays lazily
+--      with time (half-life ~10 minutes). Freshness beats tenure: a strategy
+--      that gradually stopped working slides down on its own instead of
+--      sitting on a pedestal forever. Coverage (how many distinct hosts
+--      confirmed) and measured speed count only while fresh (TTL); speed
+--      accumulates an EWMA from streaming-host measurements, so ordinary
+--      hosts that never measure anything borrow the video data. Candidates
+--      are one ladder: score descending, ties by speed (reversed for
+--      streaming hosts: speed first), ties by number. Never-confirmed
+--      strategies start at zero and rank at the bottom. A failure penalizes
+--      the plan only when 2 distinct hosts failed - one broken SNI does not
+--      sink a strategy for everyone. A failure is not clamped to zero: it
+--      goes negative (down to c_score_floor) and decays the same way, so
+--      failed strategies do not come back level with untried ones.
+--      Confirmations are rated at most once per c_confirm_cooldown per
+--      host+strategy pair; a streaming connection is confirmed by three good
+--      windows in a row; THROTTLE penalizes the strategy more and clears its
+--      speed and last_good.
+--      A working strategy is not final: for streaming hosts a fresh measured
+--      speed of an available (not tried) strategy above 1.3x the current one
+--      moves the record to it (auto_upgrade_strategy), at most once per
+--      c_upgrade_cooldown; the old connection keeps its pinned strategy.
+--      After c_handshake_sweep_cap consecutive handshake failures (only if
+--      the host was already confirmed or already completed a full sweep:
+--      a new host gets one full sweep to find late strategies 19/22/23) the
+--      sweep stops, the record parks on the best remaining strategy and
+--      pauses with tried preserved. For never-confirmed hosts the pause grows
+--      exponentially up to c_dead_pause_max, so a dead endpoint does not walk
+--      38 strategies every minute.
+--      A full sweep without success parks the record on the best ladder
+--      entry and marks EXHAUSTED (TCP) with a cooldown of time seconds.
+--   4. host_name is unknown (the helper cannot check a pure IP): the same
+--      packet logic, but no CHECK pump is sent.
+--   5. UDP (QUIC, STUN, WireGuard, ...) - the helper cannot check UDP: no
+--      helper interaction, everything is decided by packet logic. Separate
+--      state: autostate.auto_strategy_udp[host], its own fails counter and
+--      success queue (ratings are separate per plan). Detection as in zapret2
+--      (process_udp_fail): success - new server packets (for the first
+--      verdict - more than udp_in), failure - udp_out consecutive outgoing
+--      packets without new server packets. Verdicts are re-armable: they fire
+--      on a state change, at most once per udp_out outgoing packets
+--      (udp_judged_client watermark in the connection's lua_state). For QUIC
+--      the throttle window also works: the server answers but slowly, so
+--      silence of such a flow is not caught by it... but a dead strategy is
+--      caught by silence: if the client sends and the server is silent for
+--      udp_silence seconds, that is a failure (a backed-off QUIC client never
+--      reaches udp_out packets, and a pause in the flow is not punished: the
+--      client has to talk). Long-lived flows (Discord voice, WireGuard)
+--      switch strategies without reconnecting. A voice plan is marked
+--      udp_voice=1: in a quiet channel the server is silent until someone
+--      speaks, so after the first reply the packet counter no longer judges
+--      voice - otherwise a working strategy would fail for every gap without
+--      speech.
+--   6. All strategies exhausted: EXHAUSTED to the helper, park on the best
+--      measured-speed strategy and cool down for time seconds: the full
+--      sweep already proved nothing better exists, and an immediate new round
+--      only tears the network.
+--   7. Timers are the READY pulse and the rate meter; throttle verdicts are
+--      counted on packets, because without packets there is no evidence.
 --
--- Перебор: успешные по рейтингу (число успехов убыв.), затем неотмеченные 1..N
--- Параметры (через --lua-desync=auto_strategy:fails=4:...):
---   fails=N        — провалов до переключения (по умолч. 3)
---   time=N         — окно сброса счётчика провалов и кулдаун после
---                    исчерпания плана, сек (по умолч. 60)
---   maxseq=N       — макс. seq для проверок (по умолч. 32768)
---   throttle_window=N — окно замера скорости даунстрима, сек (по умолч. 3).
---                    Окно без серверных байт — провал только если клиент
---                    продолжает просить данные (его payload > 0); если клиент
---                    тоже молчит, это пауза с полным буфером, а не обрыв:
---                    вердикта нет и база стратегии не меняется
---   throttle_min_bps=N — ниже этой скорости (Б/с) окно плохое, и такой
---                    поток не подтверждается (по умолч. 50000: десятки КБ/с
---                    раньше считались рабочей стратегией, хотя видео на них
---                    стояло; планка низкая намеренно — на первом пройденном
---                    пороге семья не замирает, а идёт к самой быстрой
---                    замеренной стратегии, см. auto_upgrade_strategy)
---   throttle_collapse=N — доля пика соединения, ниже которой окно плохое
---                    (по умолч. 0.25; 0 — выключить проверку). Та же доля
---                    сравнивает окно с лучшей замеренной альтернативой:
---                    медленнее неё в 1/throttle_collapse раз — обвал
---   throttle_collapse_floor_bps=N — абсолютный потолок для проверки обвала,
---                    Б/с (по умолч. 100000): выше этой скорости падение
---                    относительно пика — полка провайдера, а не работа DPI.
---                    Это запасное правило для хоста, где ещё ничего не
---                    замерено: одна и та же полка 150 КБ/с на одном линке
---                    норма, на другом — стопор. Как только замерена другая
---                    стратегия, решает сравнение с ней (auto_best_other_rate):
---                    окно медленнее лучшей альтернативы в 1/throttle_collapse
---                    раз — обвал при любой абсолютной скорости, а если все
---                    стратегии ползут одинаково, это потолок линка, и
---                    перебирать их бессмысленно
---   throttle_windows=N — сколько плохих окон подряд до провала (по умолч. 2).
---                    Для потоковой семьи обвал ниже throttle_collapse_floor_bps
---                    решает сразу, не дожидаясь счётчика провалов: каждая новая
---                    сессия плеера начинается с бурста, два хороших окна
---                    подтверждают ту же стратегию и обнуляют серию, так что
---                    поток, который рвётся снова и снова, иначе не переедет
---   stream_min_bytes=N — объём серверных байт, с которого пото́к считается
---                    потоковым и его можно судить по скорости (по умолч.
---                    200000). Ниже метки это проба или API-запрос: объёма у
---                    них нет по природе, и вердикт им даёт ответ сервера, а не
---                    скорость (иначе 403 на пробе валит рабочую стратегию).
---   udp_stream_min_bytes=N — тот же порог для потокового хоста (googlevideo)
---                    на QUIC (по умолч. 16384). На UDP пробы хелпера нет:
---                    curl не умеет HTTP/3, поэтому объём googlevideo по QUIC —
---                    это само видео. Метка 200 КБ здесь только тормозит судью:
---                    ползущий поток добирается до неё за десятки секунд или не
---                    добирается вовсе, и переключения не происходит, хотя
---                    сервер уже отдаёт крохи.
---   udp_out=N      — исходящих UDP пакетов для вердикта FAIL (по умолч. 4)
---   udp_in=N       — входящих UDP пакетов: больше N — успех, иначе фейл (по умолч. 1)
---   udp_silence=N  — секунд молчания сервера при живом исходящем потоке
---                    (потоковые хосты и QUIC) до вердикта FAIL (по умолч. 3)
---   tcp_silence=N  — то же для TCP: клиент переспрашивает (ретрансмиссия
---                    после рукопожатия), сервер молчит N секунд, объёмного
---                    порога поток не набрал — вердикт FAIL и переключение
---                    (по умолч. 5; 0 — выключить). Это единственная улика
---                    для мелких потоков: рукопожатие прошло, ответа на
---                    запрос нет, а скорость на 200 КБ тут не померить.
---                    Запрос, который просто держат (long-poll), не
---                    переспрашивается — он подтверждён — и под правило
---                    не попадает: ветка без прикладных данных теперь явно
---                    требует crec.tcp_stalled (ретрансмиссию). Отдельно:
---                    после запроса нет прикладных данных 2 × N секунд ветеран
---                    без ретрансмиссии тоже не судится; получивший заголовки
---                    long-poll уже app_seen. Для direct
---                    два вердикта SILENCE TCP за окно time — немедленный уход:
---                    успех между ними отдельный счётчик не обнуляет, а
---                    direct_ok снимается. У desync обычный порог fails
---   tcp_silence_windows=N — сколько таких окон подряд нужно до вердикта
---                    (по умолч. 2). Одно тихое окно ещё не провал: плеер
---                    между сегментами, догруженная страница и удержанный
---                    запрос молчат, а клиент при этом ничего не переспрашивает.
---                    Вердикт ставится, только когда клиент долбит через все
---                    окна подряд, а сервер молчит; любой байт сервера
---                    обнуляет серию. Потоковых семейств это не касается: у них
---                    окно одно, как было, — там стопор и есть остановившееся
---                    видео.
---   reset          — отправлять RST при ошибке
---   start=N        — начальный номер стратегии (0 = direct, по умолч. 0).
---                    Это пол, а не только первый шаг: после исчерпания плана
---                    запись не падает ниже него, и direct в кандидатах такого
---                    хоста не появляется
---   no_direct=зоны — зоны через запятую (например discord.media): хосты этих
---                    зон никогда не идут напрямую. Начальный номер становится
---                    не ниже start (минимум 1), а исчерпание плана не
---                    откатывает их в direct. Для фильтра, весь hostlist
---                    которого заведомо заблокирован: пробовать direct — это
---                    терять соединение ради улики, которая уже известна
---   udp_voice=1    — голосовой UDP: после первого ответа сервера пакетный
---                    счётчик больше не судит поток. В тихом голосовом канале
---                    сервер молчит, пока никто не говорит, — это не повод
---                    валить рабочую стратегию. Мёртвая стратегия видна до
---                    первого ответа (клиент шлёт, сервер не ответил ни разу);
---                    если путь умер позже, клиент переподключится и новый
---                    поток снова пройдёт проверку первого ответа
--- Общие зоны хостов задаются один раз при старте из templates.config:
+-- Parameters (via --lua-desync=auto_strategy:fails=4:...):
+--   fails=N        - failures before a switch (default 3)
+--   time=N         - fails counter reset window and cooldown after plan
+--                    exhaustion, sec (default 60)
+--   maxseq=N       - max seq for checks (default 32768)
+--   throttle_window=N - downstream speed measurement window, sec
+--                    (default 3). A window without server bytes is a failure
+--                    only if the client keeps asking for data (its payload
+--                    > 0); if the client is silent too, it is a pause with a
+--                    full buffer, not a stall: no verdict and the strategy
+--                    baseline is unchanged
+--   throttle_min_bps=N - below this speed (B/s) the window is bad and the
+--                    flow is not confirmed (default 50000; deliberately low
+--                    - on clearing the first bar the family does not stall,
+--                    it moves to the fastest measured strategy, see
+--                    auto_upgrade_strategy)
+--   throttle_collapse=N - fraction of the connection peak below which a
+--                    window is bad (default 0.25; 0 disables the check). The
+--                    same fraction compares the window against the best
+--                    measured alternative: slower by 1/throttle_collapse
+--                    times is a collapse
+--   throttle_collapse_floor_bps=N - absolute ceiling for the collapse check,
+--                    B/s (default 100000): above this rate a drop from the
+--                    peak is a provider plateau, not DPI work. This is the
+--                    fallback rule for a host with nothing measured yet: the
+--                    same 150 KB/s plateau is normal on one link and a stall
+--                    on another. Once another strategy is measured, the
+--                    comparison with it decides (auto_best_other_rate): a
+--                    window slower than the best alternative by
+--                    1/throttle_collapse is a collapse at any absolute speed,
+--                    and if all strategies crawl equally, that is the link
+--                    ceiling and switching is pointless
+--   throttle_windows=N - how many bad windows in a row before a failure
+--                    (default 2). For a streaming family a collapse below
+--                    throttle_collapse_floor_bps decides immediately, without
+--                    waiting for the fails counter: every new player session
+--                    starts with a burst, two good windows confirm the same
+--                    strategy and reset the streak, so a repeatedly breaking
+--                    stream would otherwise never move
+--   stream_min_bytes=N - server bytes volume from which a flow counts as
+--                    streaming and can be judged by speed (default 200000).
+--                    Below the mark it is a probe or API request: they have
+--                    no volume by nature, and their verdict is the server
+--                    answer, not speed (otherwise a 403 on a probe fails a
+--                    working strategy)
+--   udp_stream_min_bytes=N - the same threshold for a streaming host
+--                    (googlevideo) on QUIC (default 16384). There is no
+--                    helper probe on UDP: curl has no HTTP/3, so googlevideo
+--                    volume over QUIC is the video itself. The 200 KB mark
+--                    only slows the judge down: a crawl reaches it in tens
+--                    of seconds or never, and no switch happens although the
+--                    server already sends crumbs.
+--   udp_out=N      - outgoing UDP packets for a FAIL verdict (default 4)
+--   udp_in=N       - incoming UDP packets: more than N is success, otherwise
+--                    failure (default 1)
+--   udp_silence=N  - seconds of server silence with live outgoing traffic
+--                    (streaming hosts and QUIC) before a FAIL verdict
+--                    (default 3)
+--   tcp_silence=N  - the same for TCP: the client retransmits (retransmission
+--                    after the handshake), the server is silent for N seconds,
+--                    the flow did not reach the volume mark - FAIL and switch
+--                    (default 5; 0 disables). This is the only evidence for
+--                    small flows: the handshake passed, no answer to the
+--                    request, and speed cannot be measured on 200 KB. A held
+--                    request (long-poll) is not retransmitted - it was
+--                    confirmed - and is not covered: the branch without
+--                    application data requires crec.tcp_stalled
+--                    (retransmission). Also: a veteran without application
+--                    data 2 x N seconds after the request is not judged
+--                    without a retransmission either; a long-poll that got
+--                    headers is already app_seen. For direct, two SILENCE TCP
+--                    verdicts per time window mean an immediate leave: a
+--                    success between them does not reset the separate
+--                    counter, and direct_ok is cleared. Desync keeps the
+--                    ordinary fails threshold
+--   tcp_silence_windows=N - how many such windows in a row are needed for
+--                    a verdict (default 2). One quiet window is not a
+--                    failure: a player between segments, a loaded page and a
+--                    held request are silent, and the client does not
+--                    retransmit anything. The verdict is set only when the
+--                    client keeps pushing through all windows while the
+--                    server is silent; any server byte resets the streak.
+--                    Streaming families are not affected: they use one
+--                    window - a stall there is stopped video.
+--   reset          - send RST on error
+--   start=N        - initial strategy number (0 = direct, default 0). It is
+--                    a floor, not just the first step: after plan exhaustion
+--                    the record does not go below it, and direct does not
+--                    appear in the candidates of such a host
+--   no_direct=zones - comma-separated zones (e.g. discord.media): hosts of
+--                    these zones never go direct. The initial number becomes
+--                    at least start (minimum 1), and exhaustion does not
+--                    fall back to direct. For a filter whose whole hostlist
+--                    is known to be blocked: trying direct means losing the
+--                    connection for evidence that is already known
+--   udp_voice=1    - voice UDP: after the first server reply the packet
+--                    counter no longer judges the flow. In a quiet voice
+--                    channel the server is silent while nobody speaks - not
+--                    a reason to fail a working strategy. A dead strategy is
+--                    visible before the first reply (the client sends, the
+--                    server never answered once); if the path dies later, the
+--                    client reconnects and the new flow passes the
+--                    first-reply check again
+--
+-- Host zones are set once at startup from templates.config:
 --   --lua-init=unblock_host_policy[[stream=googlevideo.com,c.youtube.com,fbcdn.net;group=discord.media]]
--- unblock_host_policy пишет их в _G.unblock_stream_zones и
--- _G.unblock_group_zones, поэтому все auto_strategy читают одну конфигурацию.
--- stream — большие потоки этих зон судятся по скорости; group — поддомены
--- делят один hrec (group.<зона>), корень зоны остаётся отдельной записью.
--- Без вызова unblock_host_policy скрытых списков и группировки нет.
--- auto_host_group — ключ записи хоста. Группировка нужна, когда имя меняется
--- от сессии к сессии (c-<регион>-<хэш>.discord.media): без неё каждая новая
--- сессия начинала бы перебор заново. Признак потокового хоста (rec.stream)
--- не зависит от ключа записи.
+-- unblock_host_policy stores them in _G.unblock_stream_zones and
+-- _G.unblock_group_zones, so all auto_strategy profiles read one configuration.
+-- stream - large flows of these zones are judged by speed; group - subdomains
+-- share one hrec (group.<zone>), the zone root stays a separate record.
+-- Without unblock_host_policy there are no hidden lists and no grouping.
+-- auto_host_group is the host record key. Grouping is needed when the name
+-- changes from session to session (c-<region>-<hash>.discord.media): without
+-- it each new session would restart the sweep. The streaming flag (rec.stream)
+-- does not depend on the record key.
+--
 -- Startup host policy, called once from templates.config via --lua-init after
 -- this file is loaded:
 --   unblock_host_policy[[stream=zone1,zone2;group=voice.zone]]
@@ -245,6 +252,7 @@ function unblock_host_policy(spec)
             end
         end
     end
+
     _G.unblock_stream_zones = stream
     _G.unblock_group_zones = group
 end
@@ -257,6 +265,7 @@ function auto_host_in_zones(host, zones)
     if not host or not zones then
         return false
     end
+
     host = host:lower()
     for zone in string.gmatch(zones, "[^,]+") do
         zone = zone:lower():match("^%s*(.-)%s*$")
@@ -274,6 +283,7 @@ function auto_host_group(hostkey, zones)
     if not hostkey or not zones then
         return hostkey
     end
+
     local host = hostkey:lower()
     for zone in string.gmatch(zones, "[^,]+") do
         zone = zone:lower():match("^%s*(.-)%s*$")
@@ -349,11 +359,7 @@ function auto_host_record(desync, askey)
     --
     -- The class is decided by the host's zone, never by the record key: the
     -- key only says what the record is pooled by (one family or one rr-host),
-    -- and that is a local policy choice. Tying stream-ness to the family key
-    -- meant that as soon as the googlevideo grouping was gone, hostkey became
-    -- the bare rr-host, the equality check stopped matching and the whole
-    -- video family silently lost the speed judge - on TCP confirmation and on
-    -- QUIC goodput alike.
+    -- and that is a local policy choice.
     local stream_host = desync.track and desync.track.hostname
     rec.stream = auto_host_in_zones(stream_host, _G.unblock_stream_zones)
     -- Zones the filter declared as never going direct (no_direct=discord.media):
@@ -367,11 +373,11 @@ function auto_host_record(desync, askey)
     return rec
 end
 
--- Fingerprint of the profile's plan: the distinct strategy numbers still in it,
--- sorted and joined. The count alone was too weak: two different plans with the
--- same number of strategies (voice UDP and game UDP both carry two) got one
--- askey, so their host records, ratings and failure counters were pooled and the
--- verdicts of one plan steered the other.
+-- Fingerprint of the profile's plan: the distinct strategy numbers still in
+-- it, sorted and joined. Distinct numbers, not a count: two plans with the
+-- same number of strategies (voice UDP and game UDP both carry two) must not
+-- share an askey, or their host records, ratings and failure counters pool
+-- and the verdicts of one plan steer the other.
 function auto_plan_id(plan)
     local uniq = {}
     for _, instance in pairs(plan) do
@@ -400,7 +406,6 @@ function auto_conn_record(desync)
     return desync.track.lua_state.automate
 end
 
--- Strategy name of the given per-protocol record.
 function auto_strategy_name(rec, n)
     n = n or rec.nstrategy
     if n == 0 then
@@ -409,11 +414,8 @@ function auto_strategy_name(rec, n)
     return "strategy_" .. n
 end
 
--- Log-only label of a strategy with its current weight: the decayed score of
--- the plan and, when fresh, the measured speed. The plain auto_strategy_name
--- stays for IPC signals; this one is only for human-readable lines, so the log
--- shows what the ladder is actually thinking (a strategy with w=0.00 is out of
--- favor, a decaying veteran loses its lead in front of your eyes).
+-- Log-only label of a strategy with its current score and, when fresh, its
+-- measured speed (B/s). auto_strategy_name stays for IPC signals.
 function auto_strategy_label(is_udp, askey, n, now)
     if not n then
         return "strategy_?"
@@ -488,10 +490,7 @@ function auto_check_fails(rec, arg, crec, fast)
 end
 
 -- Direct stall verdicts are counted apart from the generic failure counter,
--- and a success on direct does NOT erase them. The old rule let one good
--- connection wipe the whole streak, so direct clung to the host after a whole
--- series of stalls: handshake + some data on one connection, silence on the
--- next, and the strategy kept looking alive. Two unanswered requests inside
+-- and a success on direct does NOT erase them. Two unanswered requests inside
 -- the fails window mean direct is unreliable and is abandoned at once, even
 -- if other direct connections happened to succeed.
 function auto_direct_stall_count(hrec, arg, now)
@@ -515,8 +514,8 @@ function auto_direct_stall_decisive(hrec, arg, now)
     return true
 end
 
--- Real success: reset the failure episode. The score (and its decay) is the
--- durable memory now, so there is no cycle ladder to clear here.
+-- Real success: reset the failure episode. The decayed score is the durable
+-- memory, so there is no per-cycle ladder to clear.
 function auto_mark_success(hrec)
     hrec.fails = nil
     hrec.fails_time = nil
@@ -529,26 +528,24 @@ function auto_mark_success(hrec)
     hrec.last_confirm = os.time()
 end
 
--- direct (strategy number 0) never reaches the rating: auto_rate_strategy keeps
--- number 0 out of it by design, and the candidate loop only walks 1..ctstrategy.
--- So the successful set of a host that answered on direct stays empty and the
--- ladder walks it onto a desync it does not need (the trap described in
--- auto_strategy_candidates). Remember the success here instead.
+-- direct (strategy number 0) never reaches the rating: auto_rate_strategy
+-- skips number 0 by design, and the candidate loop only walks 1..ctstrategy.
+-- A host that answered on direct would otherwise have an empty successful set
+-- and the ladder would walk it onto a desync it does not need. Remember the
+-- success here instead.
 function auto_mark_direct(rec, n)
     if (n or rec.nstrategy) == 0 then
         rec.direct_ok = true
     end
 end
 
--- direct at the head of the candidates. Only for a host that really answered on
--- it, and never for a streaming family: on googlevideo a healthy window on
--- direct proves only that the shaper let the first burst through, and leading
--- with direct pulled the family back onto no bypass at every failure - the
--- measured ladder exists exactly to keep a stream on the strategy that measured
--- best, so the stream keeps what it had (start=0 still tries direct first) and
--- after a failure moves on like before. A no_direct= zone (discord.media) is
--- the same policy from the config side: the host never goes direct, so direct
--- must not come back even if some old verdict marked it good.
+-- direct at the head of the candidates. Only for a host that really answered
+-- on it, and never for a streaming family: on googlevideo a healthy window on
+-- direct proves only that the shaper let the first burst through, and the
+-- measured ladder exists to keep a stream on the strategy that measured best.
+-- A no_direct= zone (discord.media) is the same policy from the config side:
+-- the host never goes direct, so direct must not come back even if an earlier
+-- verdict marked it good.
 function auto_direct_first(rec, list)
     if rec.stream or rec.no_direct or not rec.direct_ok or (rec.tried and rec.tried[0]) then
         return list
@@ -564,9 +561,8 @@ end
 -- Consecutive quiet windows of the TCP silence rule before the strategy is
 -- blamed. One window is not evidence: a player between two segments, a page
 -- that already loaded and a held request all leave windows with no server
--- bytes, and a verdict per lull reset a working connection and spent a
--- strategy switch (field logs: SILENCE raining on hosts that need no bypass at
--- all). Overridable per plan with tcp_silence_windows=N.
+-- bytes, and a verdict per lull would reset a working connection and spend a
+-- strategy switch. Overridable per plan with tcp_silence_windows=N.
 local c_tcp_silence_windows = 2
 
 -- Score decay and freshness windows. The score halves every c_score_half_life
@@ -584,18 +580,18 @@ local c_fail_hosts = 2
 local c_score_cap = 10
 local c_coverage_bonus = 0.5
 
--- Ordered candidates for the host's next strategy: known strategies first
--- (confirmed at least once in this run, see auto_strategy_last_good), then the
--- decayed success score, with the speed of streaming confirmations as the first
--- criterion for a streaming host and the second for an ordinary one (API calls
--- never measure themselves, so they borrow the video plan's measurements). The
--- known tier is what stops the ladder from forgetting a working strategy and
--- re-walking the plan from strategy 1 after a quiet spell; within the tier the
--- decayed score and the fresh speed still decide, so a strategy that stopped
--- working loses to a fresher known one. Never-confirmed strategies have no
--- last_good entry and rank below the known ones. Coverage is only a small prior
--- for ordinary hosts (see c_coverage_bonus). Only numbers present in THIS plan
--- are considered; already-tried numbers (rec.tried) are skipped.
+-- Ordered candidates for the host's next strategy: recently confirmed
+-- strategies first (see auto_strategy_last_good), then the decayed success
+-- score, with the speed of streaming confirmations as the first criterion for
+-- a streaming host and the second for an ordinary one (API calls never
+-- measure themselves, so they borrow the video plan's measurements). The
+-- known tier stops the ladder from forgetting a working strategy and
+-- re-walking the plan from strategy 1 after a quiet spell; within the tier
+-- the decayed score and the fresh speed still decide, so a strategy that
+-- stopped working loses to a fresher known one. Never-confirmed strategies
+-- have no last_good entry and rank below the known ones. Coverage is only a
+-- small prior for ordinary hosts (see c_coverage_bonus). Only numbers present
+-- in THIS plan are considered; already-tried numbers (rec.tried) are skipped.
 function auto_strategy_candidates(rec, is_udp, askey, now)
     now = now or os.time()
 
@@ -895,7 +891,8 @@ end
 -- A single bad SNI or region must not sink a strategy for everyone, so the
 -- plan-wide penalty waits for c_fail_hosts different hosts.
 function auto_strategy_failed_hosts(is_udp, askey)
-    local key = (is_udp and "udp_strategy_failed_hosts" or "strategy_failed_hosts") .. "#" .. tostring(askey or "default")
+    local key = (is_udp and "udp_strategy_failed_hosts" or "strategy_failed_hosts") ..
+        "#" .. tostring(askey or "default")
     _G[key] = _G[key] or {}
     return _G[key]
 end
@@ -957,8 +954,6 @@ function auto_rate_strategy(is_udp, askey, rec, now, n)
     end
     now = now or os.time()
 
-    -- Parallel connections to one host must not inflate a strategy's weight
-    -- in a burst: at most one score credit per host and strategy per window.
     rec.rate_at = rec.rate_at or {}
     if rec.rate_at[n] and now - rec.rate_at[n] < c_confirm_cooldown then
         return false
@@ -1119,7 +1114,8 @@ function auto_reset_connection(desync, arg, name, peer, dport, force)
 
     local dis = deepcopy(desync.dis)
     dis.payload = nil
-    local pos = desync.outgoing and desync.track and desync.track.pos.reverse or desync.track and desync.track.pos.direct
+    local pos = desync.outgoing and desync.track and desync.track.pos.reverse
+        or desync.track and desync.track.pos.direct
     if desync.outgoing then
         dis_reverse(dis)
     end
@@ -1128,8 +1124,9 @@ function auto_reset_connection(desync, arg, name, peer, dport, force)
     dis.tcp.options = nil
 
     if dis.ip6 then
-        dis.ip6.ip6_flow = pos and pos.ip6_flow or 0x60000000;
+        dis.ip6.ip6_flow = pos and pos.ip6_flow or 0x60000000
     end
+
     ULOG("INFO", "zapret:reset_connection: " .. name .. "->" .. peer .. ":" .. dport)
 
     rawsend_dissect(dis, {
@@ -1158,13 +1155,12 @@ end
 
 -- Goodput floor for a video host, B/s: below it the flow is not really
 -- working. A strategy that only lets a crawl through must not be confirmed
--- (VALID) and must not outrank one that really delivered - tens of KB/s used
--- to pass this gate and the host was certified as working while its video
--- stood still. The floor is deliberately low (50 KB/s is where a video stops
--- being a slideshow, not a demand for HD): a slow line must not lose a working
--- strategy over it, because the plan does not settle for the first strategy
--- that clears the bar - it keeps moving to the fastest measured one (see
--- auto_upgrade_strategy). Tunable per plan with throttle_min_bps.
+-- (VALID) and must not outrank one that really delivered. The floor is
+-- deliberately low (50 KB/s is where a video stops being a slideshow, not a
+-- demand for HD): a slow line must not lose a working strategy over it,
+-- because the plan does not settle for the first strategy that clears the
+-- bar - it keeps moving to the fastest measured one (see auto_upgrade_strategy).
+-- Tunable per plan with throttle_min_bps.
 local c_throttle_min_bps = 50000
 
 -- The peak-relative test needs an absolute ceiling, B/s. A provider that lets
@@ -1179,10 +1175,10 @@ local c_throttle_collapse_floor_bps = 100000
 
 -- Volume mark for a streaming host on QUIC, bytes. The TCP mark (200000) is
 -- high because the helper probes googlevideo over TCP and gets a small 403
--- page - judging that probe by speed used to fail a working strategy. There is
+-- page: judging that probe by speed would fail a working strategy. There is
 -- no HTTP/3 probe: curl speaks TCP only, so everything googlevideo sends over
 -- QUIC is the video itself and the handshake is only a few KB. A crawl of a
--- few KB/s would need a minute to reach 200 KB (a flow that reconnects keeps
+-- few KB/s needs a minute to reach 200 KB (a flow that reconnects keeps
 -- resetting it), and the judge would stay silent while the player starves.
 -- Tunable per plan with udp_stream_min_bytes.
 local c_udp_stream_min_bytes = 16384
@@ -1236,10 +1232,9 @@ end
 -- still talking: requests, ACKs, retransmissions mean it wants data and the
 -- server does not deliver - a stall, the DPI cut the data path. A player with
 -- a full buffer stops asking too, and then the window is just idle: no
--- verdict, no baseline change, no strategy switch. That is the case the bare
--- zero-byte rule got wrong: it called every quiet second a stall.
--- A fully paused connection produces no packets at all, so no window closes:
--- it lands in the long-gap branch instead of here.
+-- verdict, no baseline change, no strategy switch. A fully paused connection
+-- produces no packets at all, so no window closes: it lands in the long-gap
+-- branch instead of here.
 function auto_throttle_rate(crec, arg, now)
     if not crec.t_window_start then
         return nil
@@ -1338,13 +1333,10 @@ function auto_throttle_judge(hrec, crec, arg, rate, n)
 
     local best_other = auto_best_other_rate(hrec, n)
     local worse_than_alternative = ratio > 0 and best_other > 0 and rate < best_other * ratio
-    -- A collapse against the connection's own peak is DPI work: the burst got
-    -- through and the path was cut. Being merely slower than another strategy
-    -- is not: that alternative may be a stale burst from a connection that
-    -- ended long ago, and killing the current flow on its first window against
-    -- it churns the plan while the strategy works. Only the own-peak collapse
-    -- is decisive; the alternative comparison accumulates through the ordinary
-    -- window threshold and is handled by auto_upgrade_strategy once confirmed.
+    -- Only a collapse against the connection's own peak is decisive (the burst
+    -- got through and the path was cut). The alternative comparison accumulates
+    -- through the ordinary window threshold and is handled by
+    -- auto_upgrade_strategy once confirmed.
     local own_collapse = ratio > 0 and peak > 0 and rate < peak * ratio
         and (floor <= 0 or rate < floor)
     local collapsed = own_collapse or worse_than_alternative
@@ -1690,10 +1682,9 @@ function auto_strategy(ctx, desync)
                 --
                 -- A request that left before the handshake completed never sets
                 -- app_req_srv (the outgoing-payload branch below requires
-                -- handshake_ok), and then 4xx/5xx pages and video segments alike
-                -- looked like "no application data" and were cut by the
-                -- post-handshake silence rule. Server bytes well past the
-                -- handshake are application data by themselves.
+                -- handshake_ok), so 4xx/5xx pages and video segments rely on
+                -- the byte threshold: server bytes well past the handshake are
+                -- application data by themselves.
                 if desync.l7payload == "http_reply" or (crec.app_req_srv and srv_bytes > crec.app_req_srv) then
                     crec.app_seen = true
                 end
@@ -1823,11 +1814,10 @@ function auto_strategy(ctx, desync)
             -- quiet since its last byte. This is the TCP twin of the QUIC
             -- silence rule below and the only evidence a small flow has:
             -- post-handshake retransmissions are deliberately ordinary loss,
-            -- and speed needs the 200 KB a request never carries.
-            -- www.discordapp.com is the case: the handshake completes, the
-            -- answer never comes, and the strategy looked confirmed while the
-            -- app hung on "starting". A request that is merely held (long-poll)
-            -- was ACKed and is not retransmitted, so it does not trip this rule.
+            -- and speed needs the 200 KB a request never carries
+            -- (www.discordapp.com: the handshake completes, the answer never
+            -- comes). A request that is merely held (long-poll) was ACKed and
+            -- is not retransmitted, so it does not trip this rule.
             if desync.outgoing and plen > 0 then
                 crec.tcp_client_pkts = (crec.tcp_client_pkts or 0) + 1
                 if crec.handshake_ok and not crec.app_req_srv then
@@ -1855,11 +1845,9 @@ function auto_strategy(ctx, desync)
             local tcp_silence = tonumber(arg.tcp_silence) or 0
 
             -- Request sent, no application response: the strategy is dead even
-            -- though the handshake completed. The old rule needed a
-            -- retransmission to see this, but a server that ACKs the request
-            -- and then says nothing gets no retransmission, and the handshake
-            -- confirmation kept clearing the failure counter - the app hung for
-            -- minutes on a strategy that was "working". One verdict per
+            -- though the handshake completed. A server that ACKs the request
+            -- and then says nothing sends no retransmission, so the request
+            -- stall is checked on its own timer too. One verdict per
             -- connection, and only while no application data arrived: a held
             -- long-poll that got its headers is already app_seen and never
             -- trips this, and a late answer wipes the streak via success. The
@@ -1867,10 +1855,9 @@ function auto_strategy(ctx, desync)
             -- byte) must not look like a cut path.
             -- Streaming hosts are judged by goodput and the throttle/silence
             -- rules of their own: a video connection may deliver a small
-            -- init/manifest and go quiet while the player thinks, and cutting it
-            -- here killed a working session (field log: SILENCE TCP on a video
-            -- host after 5.6 KB). A server-closed flow is over by definition and
-            -- is not evidence of a dead strategy either.
+            -- init/manifest and go quiet while the player thinks. A
+            -- server-closed flow is over by definition and is not evidence of
+            -- a dead strategy either.
             if tcp_silence > 0 and crec.handshake_ok and not crec.app_seen and crec.app_req_time
                 and crec.tcp_stalled and not hrec.voice_group and not hrec.stream and not crec.closed
                 and not crec.stall_verdict and now - crec.app_req_time >= tcp_silence * 2 then
@@ -1882,11 +1869,10 @@ function auto_strategy(ctx, desync)
 
                 -- Two stalls in the fails window on DIRECT: switch right now,
                 -- do not wait for the full fails threshold. One is tolerated
-                -- (a slow server), two is a pattern, and a success on direct no
-                -- longer hides it - direct_ok goes too, so the next candidate
-                -- list does not lead with it again. Desync strategies keep the
-                -- normal fails counter: a working one is not churned on a
-                -- merely slow link.
+                -- (a slow server), two is a pattern; direct_ok is cleared too,
+                -- so the next candidate list does not lead with it again.
+                -- Desync strategies keep the normal fails counter: a working
+                -- one is not churned on a merely slow link.
                 local decisive = auto_direct_stall_decisive(hrec, arg, now)
 
                 if auto_check_fails(hrec, arg, crec, decisive or not hrec.had_success) then
@@ -1913,11 +1899,11 @@ function auto_strategy(ctx, desync)
                 -- A streaming family reacts on the first window, but only once
                 -- the flow really streamed: a video host that merely delivered a
                 -- small init/manifest response and went quiet is not a stopped
-                -- playback, and one lost packet plus a five-second lull used to
-                -- end it. Until the volume mark is crossed the ordinary window
+                -- playback. Until the volume mark is crossed the ordinary window
                 -- count applies (the player's manifest calls are exactly those
                 -- small flows).
-                local needed = (hrec.stream and crec.streamed) and 1 or (tonumber(arg.tcp_silence_windows) or c_tcp_silence_windows)
+                local needed = (hrec.stream and crec.streamed) and 1
+                    or (tonumber(arg.tcp_silence_windows) or c_tcp_silence_windows)
                 local quiet = (crec.tcp_quiet_client or 0) < (crec.tcp_client_pkts or 0)
                 crec.tcp_quiet_client = crec.tcp_client_pkts
                 crec.tcp_quiet_windows = quiet and ((crec.tcp_quiet_windows or 0) + 1) or 0
@@ -1959,8 +1945,8 @@ function auto_strategy(ctx, desync)
                 crec.valid_sent = true
                 send_signal("VALID", host_name, auto_strategy_label(false, askey, cn), 10000)
                 ULOG("OK",
-            "zapret:auto_strategy: CONFIRMED TCP " .. auto_strategy_label(false, askey, cn) .. "->" ..
-                host_or_ip .. ":" .. dport)
+                    "zapret:auto_strategy: CONFIRMED TCP " .. auto_strategy_label(false, askey, cn) .. "->" ..
+                        host_or_ip .. ":" .. dport)
 
                 if crec.rated_n ~= cn and cn ~= 0 then
                     auto_rate_strategy(false, askey, hrec, os.time(), cn)
@@ -2019,9 +2005,7 @@ function auto_strategy(ctx, desync)
             -- carried the volume mark (an API call, a handshake-only reply) is
             -- not judged by speed either. The mark is lower for a streaming
             -- host: googlevideo over QUIC has no helper probe (curl is TCP
-            -- only), so every byte there is the video, and waiting for the TCP
-            -- mark left a crawling stream unjudged for tens of seconds while
-            -- the player starved.
+            -- only), so every byte there is the video.
             local streaming = hrec.stream or (desync.track.l7proto == "quic")
             local srv_bytes = desync.track.pos.server and desync.track.pos.server.pbcounter or 0
             local stream_mark = arg.stream_min_bytes
@@ -2042,6 +2026,7 @@ function auto_strategy(ctx, desync)
                             math.floor(rate) .. "B/s peak=" ..
                                 math.floor(crec.t_peak or 0) .. " alt=" .. math.floor(alt or 0) ..
                                 "->" .. host_or_ip .. ":" .. dport)
+
                         -- Same as on TCP, for the video family only: a generic
                         -- QUIC flow (voice, game) is low-rate by nature and
                         -- keeps the failure counter.
@@ -2119,8 +2104,8 @@ function auto_strategy(ctx, desync)
                     crec.udp_success = true
                     if not streaming then
                         ULOG("OK",
-            "zapret:auto_strategy: CONFIRMED UDP " .. auto_strategy_label(true, askey, cn) .. "->" ..
-                host_or_ip .. ":" .. dport)
+                            "zapret:auto_strategy: CONFIRMED UDP " .. auto_strategy_label(true, askey, cn) .. "->" ..
+                                host_or_ip .. ":" .. dport)
 
                         auto_rate_strategy(true, askey, hrec, os.time(), cn)
                         auto_mark_direct(hrec, cn)
@@ -2141,10 +2126,9 @@ function auto_strategy(ctx, desync)
             -- Not for a streaming flow: a video client ACKs its burst while the
             -- server pauses between segments, so a handful of client packets
             -- without a fresh reply is the normal shape of a download, not a
-            -- dead strategy (field logs: googlevideo QUIC failed after thousands
-            -- of exchanged packets, in the pause of a healthy stream). Its
-            -- verdict belongs to the measured speed above and the silence rule
-            -- below - both need the flow itself to go quiet.
+            -- dead strategy. Its verdict belongs to the measured speed above
+            -- and the silence rule below - both need the flow itself to go
+            -- quiet.
             --
             -- Not for a settled voice flow either (udp_voice=1): the server in
             -- a quiet Discord channel sends nothing until someone speaks, so
@@ -2252,8 +2236,12 @@ function auto_ladder_beat(name, data)
                     rec = { w = 0, v = 0 }
                     agg[n] = rec
                 end
-                if w > rec.w then rec.w = w end
-                if v > rec.v then rec.v = v end
+                if w > rec.w then
+                    rec.w = w
+                end
+                if v > rec.v then
+                    rec.v = v
+                end
             end
         end
     end

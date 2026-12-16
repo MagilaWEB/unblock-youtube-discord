@@ -372,10 +372,12 @@ void UiProxyTg::_saveProxySettings()
 {
 	const auto				   host = jsToCpp<std::string>(_proxy_tg_host->getValue());
 	const auto				   port = jsToCpp<std::string>(_proxy_tg_port->getValue());
-	std::array<std::string, 4> dc_ip{ jsToCpp<std::string>(_proxy_tg_dc_ip_1->getValue()),
-									  jsToCpp<std::string>(_proxy_tg_dc_ip_2->getValue()),
-									  jsToCpp<std::string>(_proxy_tg_dc_ip_3->getValue()),
-									  jsToCpp<std::string>(_proxy_tg_dc_ip_4->getValue()) };
+	std::array<std::string, 4> dc_ip{
+		jsToCpp<std::string>(_proxy_tg_dc_ip_1->getValue()),
+		jsToCpp<std::string>(_proxy_tg_dc_ip_2->getValue()),
+		jsToCpp<std::string>(_proxy_tg_dc_ip_3->getValue()),
+		jsToCpp<std::string>(_proxy_tg_dc_ip_4->getValue()),
+	};
 
 	_ui->userConfig()->writeSectionParameter("TG_WS_PROXY", "host", host);
 	_ui->userConfig()->writeSectionParameter("TG_WS_PROXY", "port", port);

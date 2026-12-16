@@ -210,8 +210,8 @@ coco::stray Engine::_start(saucer::application* app)
 	_restoreWindowGeometry();
 	_installMoveHook();
 
-	// No saucer API for the frame chrome; applied once after show() below
-	// so DWM does not fight the compositor during initial placement.
+	// No saucer API for the frame chrome; applied once before show() so the
+	// window comes up with the dark title bar from the first frame.
 	_applyDarkTitleBar(hwnd);
 
 	// Smartview over the window (move-only -> optional).
@@ -273,7 +273,7 @@ namespace
 {
 	// Content type by extension: the UI folder is plain files on disk, and a
 	// script or stylesheet served as text/html is refused or mis-sniffed by the
-	// browser (the whole page used to come back as text/html).
+	// browser.
 	std::string schemeMime(const std::filesystem::path& path)
 	{
 		const std::string ext = path.extension().string();
@@ -397,8 +397,9 @@ void Engine::showConsole()
 
 	EnableMenuItem(GetSystemMenu(_hwnd_console, FALSE), SC_CLOSE, MF_GRAYED);
 
-	// Set UTF-8
 	SetConsoleTitleW(L"Unblock Console");
+
+	// UTF-8 console code pages.
 	SetConsoleCP(65'001);
 	SetConsoleOutputCP(65'001);
 }

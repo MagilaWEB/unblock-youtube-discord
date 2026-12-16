@@ -211,7 +211,7 @@ inline TResult KEY(VK key_num, bool wait_key_click)
 		{
 			if (GetKeyState(num) & 0x80'00)
 			{
-				// We are waiting for them to stop holding key.
+				// Wait until the key is released.
 				while (true)
 				{
 					if (GetForegroundWindow() == GetConsoleWindow())

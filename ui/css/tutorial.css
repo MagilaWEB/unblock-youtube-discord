@@ -1,7 +1,7 @@
 /* NOTE: plain CSS — do NOT run C++/JS formatters over ui/css.
- * Commit 715441d mangled this file that way ('font-size' -> 'font - size',
+ * They mangle declarations and selectors ('font-size' -> 'font - size',
  * '10px' -> '1'0px', '#tour_overlay .tour_dimmer' -> '#tour_overlay.tour_dimmer'):
- * browsers drop such declarations/selectors silently and the tour loses styles.
+ * browsers drop them silently and the tour loses styles.
  */
 
 main article#tutorial.active section {

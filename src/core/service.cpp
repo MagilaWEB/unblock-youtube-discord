@@ -465,6 +465,7 @@ void Service::start(std::function<bool()> is_paused)
 	bool unexpected_stop = false;
 	bool paused_by_vpn	 = false;
 	bool timed_out		 = false;
+
 	switch (_waitStarted())
 	{
 	case StartOutcome::Stopped:
@@ -649,7 +650,8 @@ void Service::allService(std::function<void(std::string)>&& callback)
 	if (!scManager)
 		return;
 
-	DWORD														needed = 0, returned = 0;
+	DWORD														needed	 = 0;
+	DWORD														returned = 0;
 	std::unique_ptr<ENUM_SERVICE_STATUSA, decltype(&std::free)> buf{ nullptr, &std::free };
 	DWORD														bufSize = 0;
 	while (true)
@@ -721,9 +723,8 @@ Service::StartOutcome Service::_waitStarted()
 		case SERVICE_RUNNING:
 			return StartOutcome::Running;
 
-		// The process left the pending state by dying (or being stopped). The
-		// old code treated any exit from START_PENDING as success and left the
-		// caller to report a vague "changed its status".
+		// The process left the pending state by dying (or being stopped): a
+		// clean exit from START_PENDING is not success.
 		case SERVICE_STOPPED:
 		case SERVICE_STOP_PENDING:
 			return StartOutcome::Stopped;

@@ -26,7 +26,7 @@ namespace
 	// Longest wait for a starting zapret service to reach SERVICE_RUNNING.
 	// StartService only queues the start and answers at once, so a payload that
 	// dies on launch cannot be told apart from a live one without waiting the
-	// state out — the resume used to report success for exactly that case.
+	// state out.
 	inline constexpr auto c_service_start_wait{ std::chrono::seconds(10) };
 
 	// Throttle for the "couldn't restart" log, same reasoning as the stop one.
@@ -116,11 +116,11 @@ namespace
 	}
 
 	// Brings the service back up and waits until it really runs. StartService
-	// only queues the start: a service whose process dies right after (a stale
-	// registration, a payload that refuses to launch) came back as "accepted"
-	// and the resume silently left the bypass down. Also re-asserts the start
-	// type the app creates its services with — a leftover "disabled" blocks
-	// every StartService with 1058 and never heals by itself.
+	// only queues the start, so a service whose process dies right after (a
+	// stale registration, a payload that refuses to launch) must be waited out.
+	// Also re-asserts the start type the app creates its services with — a
+	// leftover "disabled" blocks every StartService with 1058 and never heals
+	// by itself.
 	bool startService(LPCSTR name)
 	{
 		ServiceHandle handle = openService(name);
@@ -261,8 +261,8 @@ void ZapretHelper::_reportPing(double ttfb_ms)
 	const double next	 = current < 0.0 ? ttfb_ms : current + (ttfb_ms - current) * 0.3;
 	_ping_ewma.store(next);
 
-	// Plain TCP probe latency (time to first byte). Sent next to the throughput
-	// it rides; the UI shows it as "отклик" and drops it after 15s of silence.
+	// Plain TCP probe latency (time to first byte). The UI shows it as the
+	// response-time metric and drops it after 15s of silence.
 	_send(_makePingSignal(next), c_ipc_port);
 }
 
@@ -548,7 +548,7 @@ void ZapretHelper::_checkHost(std::string_view host, const CurlAbort& abort)
 		// pumps traffic; lua raises that VALID on the next confirmation.
 		_log(std::format("ok {} http={}", host, result.value()));
 
-		// Probe latency feeds the UI "отклик" metric.
+		// Probe latency feeds the UI response-time metric.
 		if (!voice)
 			_reportPing(ttfb_ms);
 	}
@@ -681,9 +681,9 @@ void ZapretHelper::_restartWorkers(u32 count)
 	// Retire the current generation: waiting workers see the epoch bump
 	// and exit, workers mid-check exit at the loop top. Join waits at most
 	// one check duration (up to ~14s for a voice probe), then the new
-	// generation starts. Joining without the epoch bump deadlocked: the old
-	// workers wait on !_running, which stays true while live.
-	// The bump itself is under the mutex: bumping outside opened a
+	// generation starts. Joining without the epoch bump would deadlock: the
+	// old workers wait on !_running, which stays true while live.
+	// The bump itself is under the mutex: bumping outside leaves a
 	// check-then-block window where the notify is missed and join hangs.
 	{
 		std::lock_guard lock(_mutex);
@@ -752,9 +752,9 @@ void ZapretHelper::_checkVpnPause()
 
 	if (active)
 	{
-		// The flag tracks the transition in both directions: leaving it set
-		// after the tunnel went away made every later detection silent, so a
-		// second pause looked like the helper had never seen the VPN at all.
+		// The flag tracks the transition in both directions: if it stayed set
+		// after the tunnel went away, a later detection would look like a
+		// repeat and the pause log would go silent.
 		if (active != _vpn_seen_detected)
 		{
 			// Evidence in the app log that the helper saw the tunnel at all:
@@ -799,13 +799,13 @@ void ZapretHelper::_checkVpnPause()
 
 		// Held down on every tick, not once: the stop can fail while the service
 		// is still shutting down, and the engine can come back (the app restarts
-		// it with the tunnel up). A single attempt left traffic going through a
-		// bypass the VPN makes pointless.
+		// it with the tunnel up). A single attempt would leave traffic going
+		// through a bypass the VPN makes pointless.
 		// Any engine that is running while the tunnel is up gets stopped; the
 		// captured set only decides what the resume brings back. The helper is
 		// started together with the engine, so its first check races the
-		// engine's own start: without this the pause recorded "nothing was
-		// running" and the engine kept desyncing traffic behind the VPN.
+		// engine's own start: without this the pause could record "nothing was
+		// running" and leave the engine desyncing traffic behind the VPN.
 		if (serviceRunning(c_zapret1_service))
 		{
 			if (!_vpn_zapret1_was_running)
@@ -998,8 +998,8 @@ void ZapretHelper::_idleStep()
 {
 	const auto now = std::chrono::steady_clock::now();
 
-	// Re-publish the last measured probe latency so the UI "отклик" stays fresh
-	// between probes (it drops the value after 15s of silence).
+	// Re-publish the last measured probe latency so the UI response-time
+	// metric stays fresh between probes (it drops the value after 15s of silence).
 	if (now - _last_ping_send >= c_ping_resend_interval)
 	{
 		_last_ping_send = now;
@@ -1010,8 +1010,13 @@ void ZapretHelper::_idleStep()
 	bool					 grew		   = false;
 	bool					 send_snapshot = false;
 	std::vector<std::string> seen;
-	std::vector<std::string> valid_lines, error_lines, exhausted_lines, unjudged_lines;
-	size_t					 stat_queued = 0, stat_in_check = 0, stat_known = 0;
+	std::vector<std::string> valid_lines;
+	std::vector<std::string> error_lines;
+	std::vector<std::string> exhausted_lines;
+	std::vector<std::string> unjudged_lines;
+	size_t					 stat_queued   = 0;
+	size_t					 stat_in_check = 0;
+	size_t					 stat_known	   = 0;
 	{
 		std::lock_guard lock(_mutex);
 
@@ -1132,10 +1137,8 @@ void ZapretHelper::_idleStep()
 		_sendSnapshot("helper_unjudged", join_lines(unjudged_lines));
 	}
 
-	// Wake workers only when new work actually arrived. An unconditional
-	// notify_all here was a thundering herd (20 wakeups x 10Hz for nothing),
-	// while the error branch above used to queue with no notify at all,
-	// leaving workers asleep on a full queue.
+	// Wake workers only when new work actually arrived: an unconditional
+	// notify_all here wakes the whole pool every tick for nothing.
 	if (grew)
 		_cv.notify_all();
 }
@@ -1160,9 +1163,8 @@ int ZapretHelper::run()
 	// the default kernel buffers and verdicts never reached unblock.
 	_socket.setBufferSize(1 << 20);
 
-	// Workers are NOT started here. They are spawned once on the first READY
-	// (zapret heartbeat), so no probe can race the strategy startup. Starting
-	// them here as well spawned a second pool (2x pool_size).
+	// Workers are NOT started here: they are spawned once on the first READY
+	// (zapret heartbeat), so no probe can race the strategy startup.
 	if (_vpn_only)
 		_log("vpn-only mode: watching the VPN tunnel, host pumping disabled");
 

@@ -73,9 +73,8 @@ public:
 	[[nodiscard]] static const std::vector<TutorialStep>& tutorialSteps();
 
 	/** Called once from initializeAll() after the view is bound.
-	 *  Default is a no-op: widgets wire their events in create(), override
-	 *
-	 * only when something must run at view-bind time. */
+	 *  Default is a no-op: widgets wire their events in create(); override
+	 *  only when something must run at view-bind time. */
 	virtual void initialize() {}
 
 protected:

@@ -7,11 +7,11 @@ namespace ui::widget_list
 {
 	std::optional<int> removeHandle(std::string_view action)
 	{
-		constexpr std::string_view kPrefix{ "remove:" };
-		if (!action.starts_with(kPrefix))
+		constexpr std::string_view c_prefix{ "remove:" };
+		if (!action.starts_with(c_prefix))
 			return std::nullopt;
 
-		const auto number = action.substr(kPrefix.size());
+		const auto number = action.substr(c_prefix.size());
 		int		   handle = -1;
 
 		const auto [ptr, ec] = std::from_chars(number.data(), number.data() + number.size(), handle);

@@ -85,13 +85,16 @@ std::expected<long, int> CurlClient::_fetch(const std::string& url, const CurlAb
 	curl_easy_setopt(curl.get(), CURLOPT_FRESH_CONNECT, 1L);
 	curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
 	curl_easy_setopt(curl.get(), CURLOPT_MAXREDIRS, c_max_redirects);
+
 	curl_easy_setopt(curl.get(), CURLOPT_SSLVERSION, CURL_SSLVERSION_MAX_DEFAULT);
 	curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYPEER, 0L);
+
 	curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, c_user_agent);
 	curl_easy_setopt(curl.get(), CURLOPT_ACCEPT_ENCODING, "");
 	curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get());
 	curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, c_check_timeout_sec);
 	curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, c_connect_timeout_sec);
+
 	curl_easy_setopt(curl.get(), CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(curl.get(), CURLOPT_XFERINFOFUNCTION, &CurlClient::_progressAbort);
 	curl_easy_setopt(curl.get(), CURLOPT_XFERINFODATA, &abort);
@@ -146,8 +149,10 @@ std::expected<long, int> CurlClient::checkVoiceHost(const std::string& host, con
 	curl_easy_setopt(curl.get(), CURLOPT_CONNECT_ONLY, 2L);
 	curl_easy_setopt(curl.get(), CURLOPT_SSLVERSION, CURL_SSLVERSION_MAX_DEFAULT);
 	curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYPEER, 0L);
+
 	curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, c_user_agent);
 	curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, c_connect_timeout_sec);
+
 	curl_easy_setopt(curl.get(), CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(curl.get(), CURLOPT_XFERINFOFUNCTION, &CurlClient::_progressAbort);
 	curl_easy_setopt(curl.get(), CURLOPT_XFERINFODATA, &abort);

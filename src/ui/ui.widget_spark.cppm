@@ -62,8 +62,7 @@ public:
 	void createLegend(std::string_view selector);
 
 	/** Appends one sample (both in Mbps). A call less than 900 ms after the
-	 *  previous one refreshes the newest sample instead of adding
-	 * another, so
+	 *  previous one refreshes the newest sample instead of adding another, so
 	 *  a fast caller does not compress the window. */
 	void push(double down_mbps, double up_mbps);
 

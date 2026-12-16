@@ -13,8 +13,8 @@ import std;
 // here instead of pulling the macros into every translation unit.
 //
 // Macros do not cross a module boundary, so each value is captured before being
-// dropped and re-declared as a constant with the same name and type: the call
-// sites read exactly as they did with the macro.
+// dropped and re-declared as a constant with the same name and type, keeping the
+// macro names at call sites.
 
 #define UB_VERSION_VALUES(X) \
 	X(VERSION_STR)           \

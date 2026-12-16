@@ -89,7 +89,7 @@ void Tutorial::buildStepList()
 	_steps.clear();
 	_raw_steps = BaseElement::tutorialSteps();
 
-	// Hand-authored steps: intro + service block (matching the old JS).
+	// Hand-authored steps: intro + service block.
 	_steps.push_back(Step{ "__intro__", "intro", "str_tour_intro_title", "str_tour_intro_description", "#tutorial", 0, true });
 	_steps.push_back(Step{ "#services", "block", "str_tour_services_title", "str_tour_services_description", "", 5, false });
 
@@ -223,7 +223,7 @@ void Tutorial::endTour()
 	lockScroll(false);
 	// Smooth finale: drop the show classes (CSS transition 0.25s), remove
 	// the node after the fade — an instant remove() toggled the dimmers.
-	// The old overlay is captured by copy: a new tour within 250ms
+	// The previous overlay is captured by copy: a new tour within 250ms
 	// builds its own.
 	if (_spotlight.valid())
 		_spotlight.removeClass("tour_spotlight_show");
@@ -376,9 +376,11 @@ void Tutorial::scheduleLayout(int gen, Step step, ui::dom::Element target)
 					if (auto r = target.rect(); r && ui::dom::tour::hasBox(*r))
 						layoutNow(*r);
 					else
-						centerNow();	// node gone, or hidden (display:none measures
-										// as a zero box) — center like intro instead of
-										// spotlighting the top-left corner
+					{
+						// Node gone or hidden (display:none measures as a zero box):
+						// center like intro instead of spotlighting the top-left corner.
+						centerNow();
+					}
 				}
 			);
 		}

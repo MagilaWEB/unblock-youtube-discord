@@ -8,12 +8,12 @@
 #   pwsh -File scripts/discord-voice-scan.ps1 -DurationSec 120
 #   pwsh -File scripts/discord-voice-scan.ps1 -AppendHosts        # also pin IPs
 #
-# Background: the old namespace (regionNNNNN.discord.gg / .media) is dead -
-# no A records at the authoritative NS. The live voice names handed out by
-# the gateway are c-<region>-<hash>.discord.media where the hash is random
-# per region+server pair (not enumerable). The only source of truth is a
-# real client session: the client resolves those names through the OS
-# resolver, so the DNS cache contains every name the client actually used.
+# Background: the regionNNNNN.discord.gg / .media namespace has no A records
+# at the authoritative NS. The live voice names handed out by the gateway are
+# c-<region>-<hash>.discord.media where the hash is random per region+server
+# pair (not enumerable). The only source of truth is a real client session:
+# the client resolves those names through the OS resolver, so the DNS cache
+# contains every name the client actually used.
 
 param(
 	[int]$DurationSec = 600,

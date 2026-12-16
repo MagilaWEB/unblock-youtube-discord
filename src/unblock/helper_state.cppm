@@ -40,13 +40,9 @@ export inline std::optional<HelperStats> parseHelperStats(std::string_view text)
 
 /** In-flight helper checks with a short done grace. The helper reports a
  *  fast DONE edge while the terminal valid/error/exhausted verdict only
- *
-
- * * arrives with the next snapshot, so removing a host on DONE alone makes
+ *  arrives with the next snapshot, so removing a host on DONE alone makes
  *  the checking list blink. Recently finished hosts stay visible until a
-
- * *
- * verdict arrives or the grace expires. Header-inline for unit tests. */
+ *  verdict arrives or the grace expires. Header-inline for unit tests. */
 export class HelperCheckingTracker
 {
 public:
@@ -115,9 +111,7 @@ private:
 
 /** Aggregation of the helper IPC on port 9999: the host verdict sets
  *  (checking/seen/error/valid/exhausted) rebuilt from the helper snapshots,
- *
-
- * * plus the CONFIG:/LIST: pushes back to the helper process. */
+ *  plus the CONFIG:/LIST: pushes back to the helper process. */
 export class HelperState final
 {
 public:
@@ -137,9 +131,7 @@ public:
 
 	/** Fresh [HELPER] payload from the UI (in-memory userConfig, not the
 	 *  stale on-disk file). Sent as UDP CONFIG: right after the helper is
- *
-
-	 * * launched and on Apply while it is running. */
+	 *  launched and on Apply while it is running. */
 	void setConfigMessage(std::string message) { _config_message = std::move(message); }
 	void pushConfig() const;
 	/** Sends the LIST: payload carrying the bare hostnames to probe. */

@@ -13,8 +13,9 @@ import helper.net;
 import helper.types;
 
 /**
- * Background zapret helper: receives host lists over UDP (10000),
- * checks their availability via curl and reports the result back.
+ * Background zapret helper: receives host lists and Lua verdicts over
+ * UDP (10000), pumps host checks via curl and relays state snapshots to
+ * unblock (port 9999).
  */
 export class ZapretHelper
 {
@@ -23,8 +24,8 @@ export class ZapretHelper
 	inline static constexpr size_t c_receive_buffer_size{ 65'536 };
 	inline static constexpr auto   c_sleep_short{ std::chrono::milliseconds(100) };
 	// Seen-list broadcast throttle: the full host list is re-sent at most
-	// this often. Unthrottled it flooded loopback UDP (~10Hz x N hosts) and
-	// drowned one-shot CHECKING/DONE signals, so the UI under-reported busy
+	// this often. Unthrottled it floods loopback UDP (~10Hz x N hosts) and
+	// drowns one-shot CHECKING/DONE signals, so the UI under-reports busy
 	// workers.
 	inline static constexpr auto   c_seen_interval{ std::chrono::milliseconds(500) };
 	// Snapshot payload chunk size. Must stay well below the receiver's
@@ -37,7 +38,7 @@ export class ZapretHelper
 	// is not an edge we get notified about, so it is polled on a short cadence.
 	inline static constexpr auto   c_vpn_check_interval{ std::chrono::seconds(2) };
 	// The probe latency EWMA is re-published on this cadence so the UI keeps a
-	// fresh "отклик" value between probes instead of dropping to "no data".
+	// fresh response-time value between probes instead of dropping to "no data".
 	inline static constexpr auto   c_ping_resend_interval{ std::chrono::seconds(5) };
 
 	struct ErrorInfo
@@ -159,7 +160,7 @@ public:
 
 	/** vpn-only mode (started next to Zapret1, which has no helper protocol):
 	 *  watch the VPN tunnel and pause the engines, ignore everything else.
-	 *  Call it before run(), the flag is read by the loop. */
+	 *  Call before run(), the flag is read by the loop. */
 	void setVpnOnly(bool value);
 
 	/** Apply settings: curl timeouts immediately, intervals on next idle
@@ -181,11 +182,11 @@ private:
 	/** Send a log entry to unblock (port 9999). */
 	void					   _log(std::string_view text) const;
 	/** Feed one probe latency (TTFB, ms) into the EWMA and publish it to
-	 *  unblock as LATEST:zapret_ping (the UI "отклик" metric). */
+	 *  unblock as LATEST:zapret_ping (the UI response-time metric). */
 	void					   _reportPing(double ttfb_ms);
-	/** Split a ':'-separated host string and enqueue the hosts. */
+	/** Enqueue a valid host for checking. */
 	void					   _addHost(std::string_view hosts);
-	/** Handle an incoming message (LIST or CHECK). */
+	/** Handle an incoming UDP message. */
 	void					   _handleMessage(std::string_view message);
 	/** Arm an abort+pending pair for a host whose probe is in flight: lua
 	 *  ruled the current strategy dead, so the running probe must die and the
@@ -209,19 +210,17 @@ private:
 	bool					   _hasPendingHost() const;
 	/** Background worker: waits for hosts and checks them one by one.
 	 *  Epoch is passed at creation, never re-read: a worker started late
-	 *
-	 * must belong to the generation that created it, not the current one. */
+	 *  must belong to the generation that created it, not the current one. */
 	void					   _workerRoutine(u32 epoch);
-	/** Spawn n workers (run() startup path). */
+	/** Spawn n workers. */
 	void					   _startWorkers(u32 count);
 	/** Live pool resize while the helper keeps running (Apply button path).
-	 *  Unlike _stopWorkers (shutdown path, _running==false), this
-	 * retires
+	 *  Unlike _stopWorkers (shutdown path, _running==false), this retires
 	 *  the current generation via _pool_epoch and starts a new one. */
 	void					   _restartWorkers(u32 count);
 	/** Join all workers, keep _running untouched (live pool resize). */
 	void					   _stopWorkers();
-	/** Stop workers and join the pool. */
+	/** Set _running false and join the pool. */
 	void					   _stopPool();
 	/** Handle UDP CONFIG: payload (Unblock push). */
 	void					   _handleConfigMessage(std::string_view payload);
@@ -233,12 +232,11 @@ private:
 	/** One chunk of a chunked snapshot: "SNAP:key:seq|idx|total|data". */
 	static std::string _makeSnapshotChunk(std::string_view key, std::uint64_t seq, size_t idx, size_t total, std::string_view data);
 	static std::string _makeStatsSignal(size_t queued, size_t in_check, size_t known);
-	/** "LATEST:zapret_ping:<ms>" — probe latency for the UI "отклик" metric. */
+	/** "LATEST:zapret_ping:<ms>" — probe latency for the UI response-time metric. */
 	static std::string _makePingSignal(double ms);
 
 	/** Split payload into <=c_snapshot_chunk chunks and send "key" snapshot
-	 *  with a fresh sequence number. Latest-only on the receiver: a
-	 * newer
+	 *  with a fresh sequence number. Latest-only on the receiver: a newer
 	 *  seq discards an incomplete older one, so a lost chunk self-heals. */
 	void _sendSnapshot(std::string_view key, std::string_view payload) const;
 

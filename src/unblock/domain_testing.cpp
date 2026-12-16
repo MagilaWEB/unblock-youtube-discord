@@ -18,10 +18,6 @@ static size_t progressCallback(void* clientp, curl_off_t /*dltotal*/, curl_off_t
 		const auto domain = static_cast<DomainTesting*>(clientp);
 		if (domain->isCancelTesting())
 			return CURLE_COULDNT_CONNECT;
-
-		// const u32 error_rate = domain->errorRate();
-		// if (error_rate >= MAX_ERROR_CONECTION)
-		//	return CURLE_COULDNT_CONNECT;
 	}
 
 	return CURLE_OK;
@@ -105,8 +101,6 @@ void DomainTesting::test(bool base_test, std::function<void(std::string url, boo
 
 	if (base_test)
 	{
-		// BASE TESTING!!!
-
 		_clearUrls();
 
 		_genericUrls("base");

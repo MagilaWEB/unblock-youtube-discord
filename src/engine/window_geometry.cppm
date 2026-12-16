@@ -97,7 +97,7 @@ export namespace window_geometry
 	// Pull the position so the window stays visible. The size is deliberately
 	// left alone (only floored at the content minimum): a restored window must
 	// reopen at the size it was closed with, even if it overflows a smaller
-	// monitor — shrinking it on every launch is the bug being fixed.
+	// monitor.
 	inline Geometry clampPositionToArea(Geometry geo, const Area& work)
 	{
 		geo.w = std::max(geo.w, c_min_width);

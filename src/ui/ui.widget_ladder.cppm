@@ -14,7 +14,7 @@ import ui.widget_base_element;
 // an honest "no data".
 //
 // The rows are updated in place: weight and speed drift every second, and a
-// full rebuild made the whole card flicker and reflow on each tick.
+// full rebuild would make the whole card flicker and reflow on each tick.
 export class Ladder final : public BaseElement
 {
 public:

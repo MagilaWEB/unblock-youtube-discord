@@ -109,6 +109,7 @@ void Ui::_updateAppWindow()
 						self->_ui_unblock->stopAllServices();
 						self->_window_update_unblock->hide();
 						self->_window_wait_update_unblock->show();
+
 						bool state = self->_unblock->updater().run();
 						self->_window_wait_update_unblock->hide();
 

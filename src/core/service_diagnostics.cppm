@@ -105,8 +105,7 @@ export class ServiceDiagnostics
 {
 public:
 	/** Diagnoses a failed service run. allow_probe also runs the service binary
-	 *  as a plain process with captured stdout/stderr, the strongest
-	 * evidence
+	 *  as a plain process with captured stdout/stderr, the strongest evidence
 	 *  for a crash. Returns an empty report when there is nothing to diagnose. */
 	static DiagnosticReport diagnose(std::span<const ServiceFailure> failures, bool allow_probe);
 };

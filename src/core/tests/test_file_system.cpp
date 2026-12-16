@@ -416,8 +416,9 @@ TEST_CASE("writeSectionParameter updates existing parameter", "[file][write]")
 
 TEST_CASE("writeSectionParameter replaces values that are regex metacharacters", "[file][write]")
 {
-	// Regression: the old value used to be compiled as a regex, so "|" and "."
-	// in a value (e.g. the DNS upstream list) corrupted and grew the line.
+	// Regression: values are inserted literally, not compiled as regexes, so
+	// "|" and "." in a value (e.g. the DNS upstream list) must not corrupt or
+	// grow the line.
 	auto path = createFile("write_regex_value.ini", "[DNS]\nupstreams=1|Cloudflare|https://cloudflare-dns.com/dns-query|1.1.1.1,1.0.0.1\n");
 	File f;
 	f.open(path, "", true);
@@ -597,7 +598,7 @@ static int countOf(const std::string& haystack, const std::string& needle)
 	return count;
 }
 
-/// Collects the [X] section headers in order of appearance.
+// Collects the [X] section headers in order of appearance.
 static std::vector<std::string> sectionTitles(const std::vector<std::string>& lines)
 {
 	std::vector<std::string> titles;
@@ -630,11 +631,9 @@ TEST_CASE("regression: reads do not create empty section stubs on first run", "[
 
 	auto content = fileContent(path);
 
-	// empty stub sections did not survive
 	CHECK(content.find("[TG_WS_PROXY]") == std::string::npos);
 	CHECK(content.find("[ZAPRET]") == std::string::npos);
 
-	// real sections present and not duplicated
 	REQUIRE(countOf(content, "[WINDOW]") == 1);
 	REQUIRE(countOf(content, "[SYSTEM]") == 1);
 	REQUIRE(countOf(content, "[UNBLOCK]") == 1);
@@ -690,7 +689,6 @@ TEST_CASE("regression: non-empty vector value is kept", "[file][regression]")
 	auto content = fileContent(path);
 	CHECK(content.find("custom_hosts=ru;eu") != std::string::npos);
 	CHECK(content.find("[ZAPRET]") != std::string::npos);
-	// not split or duplicated
 	REQUIRE(countOf(content, "custom_hosts=") == 1);
 }
 
@@ -700,14 +698,13 @@ TEST_CASE("regression: empty value update deletes the parameter", "[file][regres
 	File f;
 	f.open(path, "", true);
 
-	// overwriting with empty deletes the parameter entirely
 	f.writeSectionParameter("SYSTEM", "show_console", "");
 	f.save();
 	f.close();
 
 	auto content = fileContent(path);
 	CHECK(content.find("show_console=") == std::string::npos);
-	// neighbours are untouched
+
 	CHECK(content.find("enable_dns_hosts=false") != std::string::npos);
 }
 
@@ -737,6 +734,7 @@ TEST_CASE("regression: reopen and update does not duplicate sections or params",
 		f.writeSectionParameter("WINDOW", "height", "1020");
 		f.writeSectionParameter("SYSTEM", "enable_dns_hosts", "false");
 	}
+
 	{
 		File f;
 		f.open(path, "", true);
@@ -744,6 +742,7 @@ TEST_CASE("regression: reopen and update does not duplicate sections or params",
 		f.writeSectionParameter("WINDOW", "height", "1022");
 		f.writeSectionParameter("SYSTEM", "show_console", "true");
 	}
+
 	{
 		File f;
 		f.open(path, "", true);
@@ -787,12 +786,12 @@ TEST_CASE("regression: section order follows creation, not alphabetical", "[file
 
 TEST_CASE("regression: sanitizer cleans polluted file on reopen", "[file][regression]")
 {
-	// On-disk file already polluted (empty params/sections) from an old version.
+	// On-disk file already carries empty params/sections left by earlier versions.
 	auto path = createFile("reg_polluted.ini", "[ZAPRET]\ncustom_hosts=\ncustom_ip_set=\n\n[SYSTEM]\nenable_dns_hosts=false\nshow_console=\n");
 	File f;
 	f.open(path, "", true);
 
-	// any write forces _normalize() → the empties get swept out
+	// any write runs _normalize(), which sweeps the empties out
 	f.writeSectionParameter("SYSTEM", "check_update_app_startup", "true");
 	f.save();
 	f.close();

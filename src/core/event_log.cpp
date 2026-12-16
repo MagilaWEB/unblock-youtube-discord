@@ -115,7 +115,8 @@ namespace
 
 	std::string renderXml(EVT_HANDLE event)
 	{
-		DWORD used = 0, properties = 0;
+		DWORD used		 = 0;
+		DWORD properties = 0;
 		EvtRender(nullptr, event, EvtRenderEventXml, 0, nullptr, &used, &properties);
 		if (used == 0)
 			return {};

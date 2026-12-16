@@ -208,10 +208,7 @@ namespace
 
 		return buildAmbientCss(pixels, previous, has_previous);
 	}
-}	 // namespace
 
-namespace
-{
 	bool supportsCaptureExclusion()
 	{
 		// WDA_EXCLUDEFROMCAPTURE exists since Windows 10 2004 (build 19041).

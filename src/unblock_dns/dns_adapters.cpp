@@ -17,8 +17,8 @@ namespace dns
 	namespace
 	{
 		// IPv6 loopback the proxy also listens on. Windows prefers IPv6 DNS
-		// (router RDNSS/advertised) over IPv4, so switching only 127.0.0.1 left
-		// the real resolver pointing at the ISP and swept every query past us.
+		// (router RDNSS/advertised) over IPv4, so switching only 127.0.0.1 lets
+		// the real resolver answer and sweep every query past us.
 		inline constexpr const char* c_listen_ipv6{ "::1" };
 
 		struct AdapterDns

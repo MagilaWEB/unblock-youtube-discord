@@ -46,10 +46,8 @@ export struct EngineConsoleLine
 export std::map<std::string, StrategyRating> parseStrategyLadder(std::string_view payload);
 
 /** Passive autopick round (Zapret2): pure rules over helper verdict sets.
- *  No curl here — verdicts arrive from live traffic (helper probes
- * every
-
- * *  LIST host through the running desync, lua marks fully-tried hosts
+ *  No curl here — verdicts arrive from live traffic (helper probes every
+ *  LIST host through the running desync, lua marks fully-tried hosts
  *  exhausted). Header-inline so unit tests link without the engine.
  *
  *  A host with an ERR verdict is still walking this config's internal strategy
@@ -115,8 +113,7 @@ export inline bool isHelperHostName(std::string_view host)
 }
 
 /** True when any strategy line toggles TCP timestamps: zapret1 `fooling=ts`
- *  or zapret2 `tcp_ts`/`tcp_ts_up`. Windows disables timestamps by
- * default,
+ *  or zapret2 `tcp_ts`/`tcp_ts_up`. Windows disables timestamps by default,
  *  so such strategies silently degrade unless the system enables them.
  *  Header-inline so unit tests link without the engine. */
 export inline bool strategyUsesTcpTimestamps(const std::vector<std::string>& strategies)
@@ -170,8 +167,8 @@ private:
 
 	std::list<std::string> _section_opt_service_names{};
 
-	// Start timestamp of the currently applied bypass (the "Работает уже"
-	// metric). Set by startService(), cleared by stop/remove.
+	// Start timestamp of the currently applied bypass (the uptime metric shown
+	// in the UI). Set by startService(), cleared by stop/remove.
 	std::optional<std::chrono::steady_clock::time_point> _zapret_started;
 
 	TgProxy _tg_proxy;
@@ -290,8 +287,7 @@ public:
 
 	/** Fresh [HELPER] payload from the UI (in-memory userConfig, not the
 	 *  stale on-disk file). Sent as UDP CONFIG: right after the helper is
-	 *
-	 * launched and on Apply while it is running. */
+	 *  launched and on Apply while it is running. */
 	void setHelperConfigMessage(std::string message) { _helper.setConfigMessage(std::move(message)); }
 	void pushHelperConfig() const;
 

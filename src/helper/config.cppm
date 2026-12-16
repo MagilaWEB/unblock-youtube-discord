@@ -6,18 +6,14 @@ import helper.types;
 /**
  * Runtime settings of zapret-helper, section [HELPER] in user/setting.config.
  *
- * The helper is a standalone exe (CURL + ws2_32 only), so this
- * parser is
+ * The helper is a standalone exe (CURL + ws2_32 only), so this parser is
  * intentionally dependency-free: no core/File, no regex. It reads ONLY the
- * [HELPER] section, everything else is ignored. Missing file
- * or broken
+ * [HELPER] section, everything else is ignored. Missing file or broken
  * values fall back to compiled-in defaults.
  *
  * NOTE: user/setting.config on disk is stale while unblock is running
- * (File::save
- * happens on close), so the file is only a fallback for cold
- * start / PC reboot. The fresh values always arrive via UDP CONFIG: pushed
- * by
+ * (File::save happens on close), so the file is only a fallback for cold
+ * start / PC reboot. Fresh values always arrive via UDP CONFIG: pushed by
  * Unblock::startService right after the helper is launched.
  */
 export struct HelperConfig

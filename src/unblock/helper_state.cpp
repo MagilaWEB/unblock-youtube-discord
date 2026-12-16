@@ -5,7 +5,7 @@ import core.types;
 import unblock.ipc_signals;
 
 // s_addr is a member-name macro in <winsock2.h> that a module cannot carry;
-// redefine it locally (same expansion) so the field access reads as before.
+// redefine it locally (same expansion) for the field access.
 #define s_addr S_un.S_addr
 
 namespace
@@ -249,11 +249,10 @@ void HelperState::clear()
 	_exhausted.clear();
 	_stats = {};
 
-	// Drop the snapshots themselves too. Clearing only the local sets was not
-	// enough: the next getter re-read the previous helper incarnation's latest
-	// snapshots (still inside the 5s TTL) and repopulated the sets, so a new
-	// autopick round judged the fresh strategy by the old strategy's verdicts —
-	// a bad previous strategy failed the new one fast before it was even probed.
+	// Clear the snapshots themselves too: otherwise the next getter re-reads
+	// the previous helper's last snapshots (still inside the 5s TTL) and
+	// repopulates the sets, so a fresh autopick round would judge the new
+	// strategy by the old strategy's verdicts.
 	auto& ipc = IPCSignals::get();
 	ipc.clear("helper_seen");
 	ipc.clear("helper_valid");

@@ -55,7 +55,11 @@ Write-Host "Checking $($files.Count) file(s) in $Jobs threads..."
 $results = $files | ForEach-Object -Parallel {
     $f = $_
     $out = clang-tidy $using:tidyArgs $f 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) { $failed = $true } else { $failed = $false }
+    if ($LASTEXITCODE -ne 0) {
+        $failed = $true
+    } else {
+        $failed = $false
+    }
     [PSCustomObject]@{ File = $f; Output = $out; Failed = $failed }
 } -ThrottleLimit $Jobs
 

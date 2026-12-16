@@ -307,7 +307,7 @@ void File::writeSectionParameter(std::string_view section, std::string parameter
 				if (key == parameter)
 				{
 					// Literal replacement: rebuilding the line as key + new value.
-					// The old value must NOT be used as a regex — values like
+					// The existing value must NOT be used as a regex — values like
 					// "a|b" or "1.2.3" are metacharacters and would corrupt the
 					// line (and grow it on every write).
 					str		= para.prefix().str() + "=" + value_argument;

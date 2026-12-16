@@ -252,8 +252,8 @@ void UiDnsProxy::initialize()
 	// The very first decision is a one-time consent, remembered separately.
 	if (!_ui->userConfig()->parameterSection<bool>("DNS", "consent").value_or(false))
 	{
-		// Older builds kept the decision under "enable": carry it over so an
-		// upgrade does not ask again.
+		// Carry over the previous "enable" key as consent so an upgrade does
+		// not ask again.
 		if (_ui->userConfig()->parameterSection<bool>("DNS", "enable"))
 			_ui->userConfig()->writeSectionParameter("DNS", "consent", "true");
 		else
@@ -448,7 +448,7 @@ void UiDnsProxy::_refreshStatus()
 	const bool running = _dns_proxy.isRun();
 	const bool issue   = _ui->unblock()->serviceReportCovers("unblock_dns");
 
-	// Counters as kv rows + the read-only timeout row.
+	// Counters as kv rows.
 	if (_kv_q.valid())
 	{
 		_kv_q.html("");

@@ -11,10 +11,6 @@ import core.types;
 // Debug when a JS number does not fit the requested C++ type.
 // -----------------------------------------------------------------------
 
-// -------------------------------------------------------------------------------------
-// Minimal JS value type: a small variant so we don't pull in browser-engine dependencies.
-// -------------------------------------------------------------------------------------
-
 export namespace js
 {
 	class Value
@@ -180,7 +176,6 @@ export std::string jsArgsList(const JSArgs& args)
 		 | std::ranges::to<std::string>();
 }
 
-// Convert a value to a JS literal for embedding into code.
 export std::string jsArgToString(const JSValue& arg)
 {
 	if (arg.isString())

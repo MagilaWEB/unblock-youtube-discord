@@ -85,7 +85,6 @@ void TgProxy::run(bool state)
 		{ (Core::get().binariesPath() / "tg-ws-proxy.exe").string(),
 		  std::string{ "--secret " } + defaultSecret(),
 		  "--dc-ip 1:" + _dc_ip[0] + " --dc-ip 2:" + _dc_ip[1] + " --dc-ip 3:" + _dc_ip[2] + " --dc-ip 4:" + _dc_ip[3],
-		  //		  "--cfproxy-worker-domain " + _cfproxy_domain,
 		  "--host " + _host,
 		  "--port " + _port }
 	);

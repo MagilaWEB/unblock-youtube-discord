@@ -4,10 +4,9 @@
    Residual component styles that are NOT part of the concept
    mock: secondary windows, the tour overlay, the background-task
    indicator, the shared hover description popup and the checkbox
-   (still used by the settings tabs). The concept look for the
-   Zapret tab lives in concept.css; the reworked widgets (.btn,
-   .fld, .svc, .list-block, .steps, .rung, .orb, ...) are styled
-   there too, so their old retheme is gone from here.
+   (used by the settings tabs). The concept look for the Zapret
+   tab and its widgets (.btn, .fld, .svc, .list-block, .steps,
+   .rung, .orb, ...) lives in concept.css.
    ============================================================ */
 
 /* ---------- hover description popup ---------- */

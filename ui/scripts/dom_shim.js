@@ -8,6 +8,7 @@ window.__dom_create = function (tag) {
 	__dom[h] = document.createElement(tag);
 	return h;
 };
+
 window.__dom_getById = function (id) {
 	let el = document.getElementById(id);
 	if (!el) return -1;
@@ -15,6 +16,7 @@ window.__dom_getById = function (id) {
 	__dom[h] = el;
 	return h;
 };
+
 window.__dom_query = function (sel) {
 	let el = document.querySelector(sel);
 	if (!el) return -1;
@@ -22,6 +24,7 @@ window.__dom_query = function (sel) {
 	__dom[h] = el;
 	return h;
 };
+
 window.__dom_queryIn = function (h, sel) {
 	return __dom[h] ? __dom[h].querySelector(sel) : null;
 };
@@ -35,22 +38,26 @@ window.__dom_rect = function (h) {
 	let r = el.getBoundingClientRect();
 	return r.left + "," + r.top + "," + r.width + "," + r.height;
 };
+
 // Returns "offsetWidth,offsetHeight", or "".
 window.__dom_size = function (h) {
 	let el = __dom[h];
 	if (!el) return "";
 	return el.offsetWidth + "," + el.offsetHeight;
 };
+
 // Returns "innerWidth,innerHeight".
 window.__dom_viewport = function () {
 	return window.innerWidth + "," + window.innerHeight;
 };
+
 // Closest ancestor (or self) matching sel; null when absent.
 window.__dom_closest = function (h, sel) {
 	let el = __dom[h];
 	if (!el || !el.closest) return null;
 	return el.closest(sel);
 };
+
 // Attribute value, or "" when the node/attribute is absent.
 window.__dom_getAttr = function (h, attr) {
 	let el = __dom[h];
@@ -58,13 +65,19 @@ window.__dom_getAttr = function (h, attr) {
 	let v = el.getAttribute(attr);
 	return v === null ? "" : v;
 };
+
 window.__dom_remove = function (h) {
-	if (__dom[h]) { __dom[h].remove(); __dom[h] = null; }
+	if (__dom[h]) {
+		__dom[h].remove();
+		__dom[h] = null;
+	}
 };
+
 window.__dom_prepend = function (hp, hc) {
 	if (__dom[hp] && __dom[hc])
 		__dom[hp].insertBefore(__dom[hc], __dom[hp].firstChild);
 };
+
 // A real move: unlike the idempotent append/prepend, a node already under this
 // parent is re-added to reorder it. Guarded so a null handle is a no-op.
 window.__dom_move = function (hp, hc) {
@@ -81,6 +94,7 @@ window.__dom_appendOnce = function (hp, hc) {
 	if (!p || !c || c.parentNode === p) return;
 	p.appendChild(c);
 };
+
 window.__dom_prependOnce = function (hp, hc) {
 	let p = __dom[hp], c = __dom[hc];
 	if (!p || !c || p.firstChild === c) return;
@@ -98,6 +112,7 @@ window.__dom_show = function (h, epoch) {
 	el.__vep = epoch;
 	el.classList.add("show");
 };
+
 window.__dom_hide = function (h, epoch) {
 	let el = __dom[h];
 	if (!el) return;
@@ -141,7 +156,6 @@ window.__dom_listen_kind = function (h, cppName, tag, kind, persist) {
 	const eventName = eventMap[kind];
 	if (!eventName) return;
 
-	// Remove existing handler for this kind (if any)
 	const handlerKey = "__handler_" + kind;
 	const oldHandler = el[handlerKey];
 	if (oldHandler) {
@@ -149,7 +163,6 @@ window.__dom_listen_kind = function (h, cppName, tag, kind, persist) {
 		delete el[handlerKey];
 	}
 
-	// Create new handler
 	let handler;
 	if (kind === "click") {
 		handler = async () => {
@@ -200,7 +213,6 @@ window.__dom_listen_kind = function (h, cppName, tag, kind, persist) {
 		};
 	}
 
-	// Store and attach
 	el[handlerKey] = handler;
 	el.addEventListener(eventName, handler);
 };
@@ -263,8 +275,7 @@ window.__dom_hover = function (h_el, h_desc, activeClass) {
 		let target = event.target || event.srcElement;
 		if (!target) return false;
 		// Any descendant belongs to the widget: inputs can sit inside helper
-		// wrappers (.field-number) or step buttons, so the old self/parent-only
-		// check silently dropped their hover pop-ups.
+		// wrappers (.field-number) or step buttons, so they must count too.
 		return target === element || element.contains(target);
 	};
 
@@ -281,9 +292,11 @@ window.__dom_hover = function (h_el, h_desc, activeClass) {
 		let bbd = event.clientY - hd;
 		desc.style.top = bbd >= 0 ? hd : event.clientY;
 	});
+
 	element.addEventListener("mouseover", event => {
 		if (IsValid(event)) desc.classList.add(activeClass);
 	});
+
 	element.addEventListener("mouseout", event => {
 		// Moving between children of the same widget is not leaving it.
 		let related = event.relatedTarget;

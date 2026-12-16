@@ -74,12 +74,10 @@ public:
 	JSValue getValue();
 
 	/** Parsed numeric value with suffix + clamp. Fixed-unit types
-	 *  (number/count/duration_min/sec/ms) expect a bare number in the
-	 *  target
-	 * unit; the generic duration type additionally accepts
-	 *  suffixes "ms", "s/sec", "m/min", "h", "d", "w" (bare number =
-	 *  milliseconds,
-	 * e.g. "30", "30sec", "2min", "500ms", "1h", "1d").
+	 *  (number/count/duration_min/sec/ms) expect a bare number in the target
+	 *  unit; the generic duration type additionally accepts suffixes "ms",
+	 *  "s/sec", "m/min", "h", "d", "w" (bare number = milliseconds, e.g. "30",
+	 *  "30sec", "2min", "500ms", "1h", "1d").
 	 *  Non-numeric or empty field falls back to default_value. */
 	u32 getValueU32(Types type, u32 default_value, u32 min_value, u32 max_value);
 

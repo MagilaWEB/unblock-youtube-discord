@@ -217,7 +217,7 @@ TEST_CASE("strategyUsesTcpTimestamps ignores unrelated strategies", "[auto][tcp]
 
 TEST_CASE("parseStrategyLadder parses weight and speed", "[auto][ladder]")
 {
-	// New IPC field from Lua: "N=w,v;..." -> strategy_N -> {weight, speed}.
+	// Lua IPC field: "N=w,v;..." -> strategy_N -> {weight, speed}.
 	const auto ladder = parseStrategyLadder("7=9.78,525312;3=2.00,0;12=0.50,102400");
 	REQUIRE(ladder.size() == 3);
 	CHECK(ladder.at("strategy_7").weight == Catch::Approx(9.78));

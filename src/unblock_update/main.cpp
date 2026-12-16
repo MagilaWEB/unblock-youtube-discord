@@ -205,8 +205,8 @@ namespace
 				L"[update] wipe retry " + std::to_wstring(attempt + 1) + L" for " + target.wstring() + L" ec=" + std::to_wstring(ec.value()));
 			Sleep(500);
 		}
-		std::error_code ec;
 
+		std::error_code ec;
 		return !fs::exists(target, ec);
 	}
 

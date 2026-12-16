@@ -20,9 +20,8 @@
 
 /* A closed modal must not keep eating clicks. Its own descendants set
    visibility: visible (.block in base.css, .list_ul.show), which overrides the
-   inherited hidden and leaves an invisible click target over the app - the
-   domain-test result list did exactly that. Clamp the whole subtree while the
-   window is not shown. */
+   inherited hidden and leaves an invisible click target over the app. Clamp
+   the whole subtree while the window is not shown. */
 .secondary_window:not(.show) {
 	pointer-events: none;
 }

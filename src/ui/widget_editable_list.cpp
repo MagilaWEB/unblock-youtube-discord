@@ -152,8 +152,8 @@ void EditableList::addEventChange(std::function<bool(JSArgs)>&& callback)
 
 void EditableList::_renderItems()
 {
-	// Remove old buttons explicitly: html("") only kills DOM nodes, the C++
-	// lambdas would stay exposed in saucer forever (persist subscriptions).
+	// Remove the previous buttons explicitly: html("") only kills DOM nodes,
+	// the C++ lambdas would stay exposed in saucer forever (persist subscriptions).
 	for (auto& btn : _remove_btns)
 		btn.remove();
 	_list.html("");

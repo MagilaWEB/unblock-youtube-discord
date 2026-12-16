@@ -74,7 +74,7 @@ private:
 	static void showStep();
 	static void updatePanel();
 
-	// --- Layout on the universal bridge (replaces __dom_tour_show) --------
+	// --- Layout on the universal bridge ------------------------------------
 	// Freeze page scroll for the duration of the modal tour.
 	static void		   lockScroll(bool on);
 	// Which tab to open: explicit step.tab, else closest("article")->id,
@@ -82,7 +82,7 @@ private:
 	static std::string resolveTab(const Step& step, const ui::dom::Element& target);
 	// Click the nav link (execute, callable from anywhere).
 	static void		   switchTab(std::string_view tab);
-	// Hide dimmers/spotlight/panel before measuring (former reset() in the shim).
+	// Hide dimmers/spotlight/panel before measuring.
 	// Dimmers fade out via CSS transition (show class removed), display:none
 	// is deferred by the transition duration — otherwise a toggle, not a fade.
 	// The deferral is gen-guarded: a new step within 250ms cancels a foreign hide.

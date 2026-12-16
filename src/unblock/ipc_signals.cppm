@@ -5,65 +5,48 @@ import ext.windows;
 /*
  * IPCSignals — UDP-based IPC from Lua (zapret) to C++ (unblock).
  *
- * Lua sends:   TYPE:KEY:VALUE    to 127.0.0.1:9999
+ * Lua sends: TYPE:KEY:VALUE to 127.0.0.1:9999
  *
- * Log signals
- * (printed immediately, not stored):
- *   LOG:OK:text      → Debug::ok("IPC: text")
- *   LOG:WARNING:text → Debug::warning("IPC: text")
- *
- * LOG:INFO:text
- * → Debug::info("IPC: text")
+ * Log signals (printed immediately, not stored):
+ *   LOG:OK:text      -> Debug::ok("IPC: text")
+ *   LOG:WARNING:text -> Debug::warning("IPC: text")
+ *   LOG:INFO:text    -> Debug::info("IPC: text")
  *
  * Data signals (buffered in FIFO queue per key, with TTL):
- *   BOOL:name:value   → getBool("name")     value:
- * true/false/1/0
- *   STRING:name:value → getString("name")   value: any text
- *   U32:name:number   → getU32("name")      value: unsigned
- * integer
-
- * * FLOAT:name:number → getFloat("name")    value: float
+ *   BOOL:name:value   -> getBool("name")   value: true/false/1/0
+ *   STRING:name:value -> getString("name") value: any text
+ *   U32:name:number   -> getU32("name")    value: unsigned integer
+ *   FLOAT:name:number -> getFloat("name")  value: float
  *
  * Latest-only signal (telemetry, not an event):
- *   LATEST:name:value →
- * getLatest("name") keeps only the newest value,
- *                       read does NOT consume it (peek). Use for counters /
- * state snapshots that
- * a reader polls; a FIFO would
- *                       grow unbounded because the TTL refreshes on push.
+ *   LATEST:name:value -> getLatest("name") keeps only the newest value;
+ *                        read does NOT consume it (peek). Use for counters /
+ *                        state snapshots that a reader polls; a FIFO would
+ *                        grow unbounded because the TTL refreshes on push.
  *
- * Chunked snapshot (large sets,
- * self-healing, not an event):
- *   SNAP:name:seq|idx|total|data → getLatest("name")  assembles all chunks
- *                       of the newest
- * seq into one payload; read does NOT
- *                       consume. A newer seq discards an incomplete older
- *                       one, so a
- * lost chunk is healed on the next tick.
- *                       Use for host lists too big for a single datagram.
+ * Chunked snapshot (large sets, self-healing, not an event):
+ *   SNAP:name:seq|idx|total|data -> getLatest("name") assembles all chunks
+ *                        of the newest seq into one payload; read does NOT
+ *                        consume. A newer seq discards an incomplete older
+ *                        one, so a lost chunk is healed on the next tick.
+ *                        Use for host lists too big for a single datagram.
  *
- * NAME allows: letters,
- * digits,
- * '.', '-', '_', '/', ':', '@'
+ * NAME allows: letters, digits, '.', '-', '_', '/', ':', '@'
  * VALUE in LOG is any text.
  * VALUE in BOOL must be true/false/1/0.
- * VALUE in U32 must be a number (float
- * truncated to u32).
+ * VALUE in U32 must be a number (float truncated to u32).
  * VALUE in LATEST/SNAP is any text.
  * Invalid values produce Debug::warning.
  *
- * Multiple signals with the same key are
- * queued (FIFO).
+ * Multiple signals with the same key are queued (FIFO).
  * On read, the oldest matching entry is removed (get*\has).
  * If TTL (300s) passes without being read, entries are cleaned up.
  *
-
- * * Usage:
+ * Usage:
  *   auto& ipc = IPCSignals::get();
- *   if (auto s = ipc.getString("my_event"))  { ... }   // FIFO event
- *   if (auto n =
- * ipc.getLatestU32("my_num")) { ... }   // telemetry peek
- *   if (ipc.snapshotContains("hosts", "a.com")) { ... }// snapshot lookup
+ *   if (auto s = ipc.getString("my_event")) { ... }       // FIFO event
+ *   if (auto n = ipc.getLatestU32("my_num")) { ... }      // telemetry peek
+ *   if (ipc.snapshotContains("hosts", "a.com")) { ... }   // snapshot lookup
  */
 
 export class IPCSignals

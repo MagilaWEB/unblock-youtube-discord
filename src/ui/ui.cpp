@@ -237,8 +237,6 @@ void Ui::_initializeAppState()
 {
 	_checkValidRootDirectory();
 
-	//_checkWhitelist();
-
 	_updateApp();
 	_checkConflictService();
 }
@@ -250,6 +248,7 @@ void Ui::_buildTab(std::string_view tab)
 	{
 		if (_ui_zapret)
 			_ui_zapret->initialize();
+
 		if (_ui_zapret_helper)
 		{
 			_ui_zapret_helper->initialize();
@@ -563,7 +562,7 @@ void Ui::_about()
 		}
 	);
 
-	// "Обучение" — a shortcut to the tutorial tab (menu.js handles the click).
+	// "Tutorial" — a shortcut to the tutorial tab (menu.js handles the click).
 	_link_to_tutorial->create("#about_actions", "str_link_to_tutorial");
 	_link_to_tutorial->addEventClick(
 		[](JSArgs)

@@ -119,7 +119,7 @@ namespace
 			pcstr  suffix;
 			double ms;
 		};
-		static constexpr SuffixFactor kSuffixes[]{
+		static constexpr SuffixFactor c_suffixes[]{
 			{	   "ms",		   1.0 },
 			{	 "msec",		   1.0 },
 			{	   "мc",		   1.0 },
@@ -167,7 +167,7 @@ namespace
 		else
 		{
 			bool found = false;
-			for (const auto& row : kSuffixes)
+			for (const auto& row : c_suffixes)
 			{
 				if (suffix == row.suffix)
 				{

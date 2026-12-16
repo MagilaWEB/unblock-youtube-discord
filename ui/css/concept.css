@@ -2,10 +2,10 @@
 
 /* ============================================================
    Concept stylesheet — the source of truth for the Zapret tab look.
-   Ported from design/concept.html. Loaded after base.css and the
-   legacy component files, so its widget classes (.btn, .fld, .svc,
-   .list-block, .steps, .rung, .orb, .spark-legend, ...) win.
-   Layout values follow the mock; no vw/vh outside the root 100vh.
+   Loaded after base.css and the component files, so its widget
+   classes (.btn, .fld, .svc, .list-block, .steps, .rung, .orb,
+   .spark-legend, ...) win. Layout values follow the mock; no
+   vw/vh outside the root 100vh.
    ============================================================ */
 
 /* ---------- layout: work grid, masonry, cards ---------- */
@@ -20,11 +20,10 @@
 	align-items          : start;
 }
 
-/* Two columns only while the hero card still has a readable text column:
-   the right column never shrinks below 330px and the hero keeps its 156px
-   orb slot, so at ~800px window the text collapsed into a vertical strip.
-   Stack the work grid and the masonry below 1080px, much earlier than the
-   old 760px cutoff. */
+/* Two columns only while the hero card has a readable text column: the right
+   column never shrinks below 330px and the hero keeps its 156px orb slot, so
+   at ~800px window the text collapsed into a vertical strip. Stack the work
+   grid and the masonry below 1080px. */
 @media (max-width: 1080px) {
 	.grid.work {
 		grid-template-columns: 1fr;
@@ -1110,9 +1109,8 @@
 }
 
 /* Inside the stat grid each cell is a self-contained "label value" pair:
-   the value hugs its own label and a hairline separates the pairs. Without
-   the divider the value of one cell sat next to the next cell's label (the
-   old space-between), so the row read as a shifted label->value sequence. */
+   the value hugs its own label and a hairline separates the pairs, so the
+   row reads as discrete pairs rather than one shifted label->value run. */
 .kv-grid .kv {
 	justify-content: flex-start;
 	gap            : 6px;

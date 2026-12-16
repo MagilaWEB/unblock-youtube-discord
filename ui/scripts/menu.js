@@ -1,4 +1,5 @@
 const list_nav = document.querySelectorAll(".nav li a");
+
 list_nav.forEach(element => {
 	eventClick(element);
 });
@@ -11,6 +12,7 @@ function eventClick(element) {
 		// C++->JS call would queue forever with no error. Tab switching and
 		// URL cosmetics are handled manually below.
 		if (ev) ev.preventDefault();
+
 		const hash = document.querySelector(element.hash);
 		if (hash) {
 			list_nav.forEach(element => {
@@ -20,6 +22,7 @@ function eventClick(element) {
 			});
 
 			hash.classList.add("active");
+
 			// The status lines are written while their tab is hidden and WebView2
 			// does not repaint a hidden subtree: ask C++ to re-assert them now
 			// that the tab is visible.
@@ -31,10 +34,12 @@ function eventClick(element) {
 				active_teg_a.removeAttribute("id");
 
 			element.id = "active";
+
 			try {
 				if (element.hash) history.pushState(null, "", element.hash);
 			} catch (_) {}
-			// Tabs now scroll inside the canvas, not the document: bring the
+
+			// Tabs scroll inside the canvas, not the document: bring the
 			// freshly shown view back to the top.
 			setTimeout(() => {
 				const canvas = document.querySelector('.canvas');

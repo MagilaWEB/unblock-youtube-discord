@@ -15,7 +15,7 @@ export struct AutoStrategyResult
 
 /** Walks version/config/fake-profile combinations and picks the winner.
  *  UI-agnostic: the page passes callbacks for stage progress, per-iteration
- * * *  selector sync and the final outcome. Runs synchronously on a worker. */
+ *  selector sync and the final outcome. Runs synchronously on a worker. */
 export class AutoStrategyRunner
 {
 public:

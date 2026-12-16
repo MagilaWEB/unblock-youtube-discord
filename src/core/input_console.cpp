@@ -241,27 +241,27 @@ std::string InputConsole::textColor(std::string_view text, ColorType type, bool 
 		case ColorType::DarkRed:
 			return "31";
 		case ColorType::Magenta:
-			return "35";	// color_magenta    5
+			return "35";
 		case ColorType::Orange:
-			return "33";	// color_orange     6
+			return "33";
 		case ColorType::LightGray:
-			return "37";	// color_light_gray 7
+			return "37";
 		case ColorType::Gray:
-			return "90";	// color_gray       8
+			return "90";
 		case ColorType::Blue:
-			return "94";	// color_blue       9
+			return "94";
 		case ColorType::Green:
-			return "92";	// color_green     10
+			return "92";
 		case ColorType::Cyan:
-			return "96";	// color_cyan      11
+			return "96";
 		case ColorType::Red:
-			return "91";	// color_red       12
+			return "91";
 		case ColorType::Pink:
-			return "95";	// color_pink      13
+			return "95";
 		case ColorType::Yellow:
-			return "93";	// color_yellow    14
+			return "93";
 		case ColorType::White:
-			return "97";	// color_white     15
+			return "97";
 		default:
 			return "37";
 		}

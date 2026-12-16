@@ -356,15 +356,14 @@ TEST_CASE("Debug::buildServiceIssueBody keeps the cause description and asks for
 	CHECK(body.find("1.2.3") != std::string::npos);
 	CHECK(body.find("VERDICT LINE") != std::string::npos);
 	CHECK(body.find("SUMMARY LINE") != std::string::npos);
-	CHECK(body.find("Full report: ") != std::string::npos);	   // request to attach the file
+	CHECK(body.find("Full report: ") != std::string::npos);
 	CHECK(body.find("service-report.txt") != std::string::npos);
-	CHECK(body.find("Application log: ") != std::string::npos);	   // and the app log next to it
+	CHECK(body.find("Application log: ") != std::string::npos);
 	CHECK(body.find("log.txt") != std::string::npos);
 	// Both attach requests go above the verdict: at the bottom reporters
 	// scroll past them.
 	CHECK(body.find("Full report: ") < body.find("VERDICT LINE"));
 	CHECK(body.find("Application log: ") < body.find("VERDICT LINE"));
-	// No user template, no log tail, no raw/checklist section.
 	CHECK(body.find("Describe header") == std::string::npos);
 	CHECK(body.find("Log tail summary") == std::string::npos);
 	CHECK(body.find("<details>") == std::string::npos);
@@ -398,6 +397,6 @@ TEST_CASE("Debug::buildIssueUrl truncates an oversized body under the limit", "[
 	const std::string url = Debug::buildIssueUrl("Service failure", body);
 
 	CHECK(url.size() <= 7'000);
-	CHECK(url.ends_with("TRUNCATED"));	  // the truncation marker is the final part
-	CHECK(url.size() < body.size());	  // the body was actually cut, not just encoded
+	CHECK(url.ends_with("TRUNCATED"));
+	CHECK(url.size() < body.size());	// the body was actually cut, not just encoded
 }

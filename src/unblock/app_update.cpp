@@ -19,9 +19,8 @@ std::optional<std::string> AppUpdater::check() const
 		return {};
 
 	// GitHub answers /releases/latest with a redirect to the release tag, so the
-	// version comes from the final URL. The page HTML stays as a fallback: the
-	// markup the previous parser keyed on is no longer on the release page, which
-	// silently disabled the whole update check.
+	// version comes from the final URL. The page HTML stays as a fallback for
+	// responses served without a redirect.
 	auto newer = parseUpdateVersionFromUrl(version.effectiveUrl());
 
 	if (!newer)

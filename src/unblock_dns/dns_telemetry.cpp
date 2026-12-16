@@ -63,9 +63,9 @@ namespace dns
 		// latest-only: the engine peeks them without consuming, so pushing every
 		// few seconds never grows a queue (unlike the STRING event FIFO).
 		// The service outlives the app: while the engine is closed the sends
-		// bounce off a dead port, and an ignored send error left the socket
-		// latched in that state, so the status quietly stopped arriving after
-		// the app came back. A failed send now drops the socket for a fresh one.
+		// bounce off a dead port, and an ignored send error leaves the socket
+		// latched in that state, so status stops arriving once the app is back.
+		// A failed send therefore drops the socket for a fresh one.
 		void sendIpc(std::string_view message)
 		{
 			static SOCKET s_sock = INVALID_SOCKET;

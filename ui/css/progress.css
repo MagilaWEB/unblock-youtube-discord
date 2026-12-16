@@ -15,9 +15,9 @@
 }
 
 /* Rungs are chips in a row and the state mark sits on the title (dot, spinner,
-   check, cross). The panel has its own class names on purpose: it used to
-   borrow .steps/.step from the autopick stepper and got that stepper's CSS by
-   accident, so any unknown stage looked already finished. */
+   check, cross). The panel has its own class names on purpose: borrowing
+   .steps/.step from the autopick stepper would pick up that stepper's CSS and
+   make an unknown stage look already finished. */
 
 .progress_stages {
 	display  : flex;

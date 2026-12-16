@@ -40,8 +40,7 @@ export class CurlClient
 public:
 	/**
 	 * Check host availability with a plain GET of https://<host>. The body
-	 * is read through the write callback and discarded: the
-	 * request must
+	 * is read through the write callback and discarded: the request must
 	 * actually flow, so a throttled or dead path fails.
 	 * @param abort polled while the transfer runs; true aborts it.
 	 * @param ttfb_ms when non-null, receives the time to first byte in ms.
@@ -61,22 +60,18 @@ public:
 
 	/**
 	 * Terminal (strategy-independent) failure: the check died before the
-	 * first packet (DNS resolution). Desync operates on packets, so
-	 * no
+	 * first packet (DNS resolution). Desync operates on packets, so no
 	 * strategy can fix it — the host counts as fully-tried immediately.
-	 * Anything later (refused/timeout/TLS) saw packets and stays with
-	 * the
+	 * Anything later (refused/timeout/TLS) saw packets and stays with the
 	 * normal hunt.
 	 */
 	static bool isTerminalError(int curl_code);
 
 	/**
 	 * Voice-gateway check: TLS connect, then a raw WebSocket upgrade and a
-	 * sustained ping/pong exchange. Plain curl only proves the
-	 * TLS
+	 * sustained ping/pong exchange. Plain curl only proves the TLS
 	 * handshake, which survives on almost every strategy; the upgrade
-	 * response and the following frames are the server appdata the
-	 * killer
+	 * response and the following frames are the server appdata the killer
 	 * starves, so this check reflects the actual voice path.
 	 * @param abort polled between ping/pong steps; true aborts the probe.
 	 * @return HTTP response code of the upgrade, or curl error code.
@@ -84,7 +79,6 @@ public:
 	static std::expected<long, int> checkVoiceHost(const std::string& host, const CurlAbort& abort = {});
 
 private:
-	/** Perform a single GET request. */
 	static std::expected<long, int> _fetch(const std::string& url, const CurlAbort& abort, double* ttfb_ms = nullptr);
 	/** libcurl progress trampoline: turns the abort predicate into a cancel. */
 	static int						_progressAbort(void* clientp, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow);

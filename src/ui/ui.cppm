@@ -215,7 +215,6 @@ export class UiUnblock
 	CHECK_BOX(_testing_domains_startup);
 	CHECK_BOX(_keep_physical_size);
 
-	// Stop all services
 	BUTTON(_stop_service_all);
 
 	// Stop-all progress lives in the maintenance card instead of a modal wait.
@@ -328,7 +327,6 @@ private:
 	INPUT(_proxy_tg_dc_ip_2);
 	INPUT(_proxy_tg_dc_ip_3);
 	INPUT(_proxy_tg_dc_ip_4);
-	// INPUT(_proxy_tg_cfproxy_domain);
 	BUTTON(_proxy_tg_apply);
 	BUTTON(_reset_tg);
 
@@ -376,8 +374,6 @@ export class UiZapretHelper
 	std::shared_ptr<Ui> _ui;
 	std::string			_root;
 
-	// Live effectiveness line removed: the orb carries the percentage.
-
 	// Strategy ladder: strategy x confirmed hosts (helperValidHosts) plus the
 	// Lua rating (weight/speed).
 	Ptr<Ladder>				 _ladder{ "ladder" };
@@ -400,7 +396,7 @@ export class UiZapretHelper
 	INPUT(_helper_errors_progress_min);
 	INPUT(_helper_errors_recheck_sec);
 
-	// "Применить" for the helper settings (left in the concept helper card).
+	// "Apply" for the helper settings (kept in the concept helper card).
 	BUTTON(_helper_apply);
 
 	bool _visible{ true };
@@ -456,15 +452,11 @@ export class UiZapretPage
 
 	std::shared_ptr<File> _file_service_list;
 
-	// Engine selector
 	SELECT_LIST(_select_engine);
-	// Select list for strategy version
 	SELECT_LIST(_select_version_strategy);
-	// Select list for config
 	SELECT_LIST(_select_config);
-	// Select list for the fake profile (Zapret1 only)
+	// Fake profile selector (Zapret1 only).
 	SELECT_LIST(_select_fake_bin);
-	// Map of service enable toggles
 	std::map<std::string, std::shared_ptr<Toggle>> _list_enable_services;
 
 	// Shared custom lists: hosts, ip-set and exclusions
@@ -486,7 +478,6 @@ export class UiZapretPage
 
 	static std::span<const CustomListDef> customListDefs();
 
-	// Start button
 	BUTTON(_start_button);
 	BUTTON(_run_auto_config_zapret);
 	BUTTON(_stop_zapret);
@@ -524,7 +515,7 @@ export class UiZapretPage
 	std::atomic_bool				_pick_active{ false };
 	size_t							_pick_expected_count{ 0 };
 	// Hosts the running pick judges: the card's counters are filtered to this
-	// set so they agree with "Ожидаемые хосты" instead of counting hosts the
+	// set so they agree with "Expected hosts" instead of counting hosts the
 	// helper has seen from live traffic outside the enabled services.
 	std::unordered_set<std::string> _pick_expected_hosts;
 
@@ -560,7 +551,7 @@ export class UiZapretPage
 	ui::dom::Element _s_dns_d;
 	BUTTON(_reveal_button);
 
-	// "Служба и драйвер" card (diagnostics) values.
+	// "Service and driver" card (diagnostics) values.
 	ui::dom::Element _svc_info_service;
 	ui::dom::Element _svc_info_binary;
 	ui::dom::Element _svc_info_driver;
@@ -727,7 +718,7 @@ private:
 	void _initConsole();
 	void _updateConsole();
 
-	// Engine card progress (replaces the modal wait windows).
+	// Engine card progress (shown in the card instead of a modal wait window).
 	void _initEngineProgress();
 	void _engineProgressBegin(ProgressOp op);
 	void _updateEngineProgress();
@@ -823,7 +814,7 @@ export class Ui final : public utils::DefaultInit,
 	BUTTON(_button_report_issue_tutorial);
 	BUTTON(_link_to_tutorial);
 
-	// "Что здесь нового": GitHub Releases fetching + on-disk cache.
+	// "What's new": GitHub Releases fetching + on-disk cache.
 	ui::dom::Element _changelog_body;
 	// Styled hover tooltip ("click to see more"), lives in <body> outside the card.
 	ui::dom::Element _changelog_tooltip;
@@ -873,7 +864,7 @@ public:
 
 	std::unique_ptr<UiUnblock>& getUiUnblock() { return _ui_unblock; }
 
-	// Accessors for the page components (used to be friends of Ui).
+	// Accessors for the page components.
 	const std::shared_ptr<Unblock>& unblock() const { return _unblock; }
 	UiDnsProxy*						uiDnsProxy() { return _ui_dns_proxy.get(); }
 	UiProxyTg*						uiProxyTg() { return _ui_proxy_tg.get(); }
@@ -902,7 +893,7 @@ private:
 	void _bindAmbientLayers();
 	void _applyAmbientBackground(std::string_view css);
 
-	// "Что здесь нового" card: cached GitHub releases + background refresh.
+	// "What's new" card: cached GitHub releases + background refresh.
 	void				  _initChangelog();
 	void				  _refreshChangelog();
 	void				  _updateChangelog();

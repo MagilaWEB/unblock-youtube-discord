@@ -14,7 +14,6 @@ import unblock.strategy_config_base;
 // Classic zapret (winws.exe) strategy builder: static --dpi-desync configs
 // from configs/strategy_zapret1/<version>/ with selectable fake profiles
 // ([FAKE_TLS]/[FAKE_QUIC]/[FAKE_TLS_DOMAIN] in fake_bin_zapret1.config).
-// Ported from the 1.4.19 tag and adapted to the current conventions.
 export class StrategiesZapret1 final : public StrategyConfigBase
 {
 	File _file_fake_bin_config;

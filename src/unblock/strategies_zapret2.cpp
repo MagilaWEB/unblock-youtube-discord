@@ -203,9 +203,9 @@ void StrategiesZapret2::_applyWssizeGlobalOptions()
 void StrategiesZapret2::_normalizeFinalLine(std::string& line)
 {
 	// Service port macros (%DiscordPort%, %DiscordPortUPD%, %GamePort%, ...)
-	// must be expanded BEFORE the leftover-macro sweep: without this the
-	// --wf-* whitelists silently lost every service port, so winws2 never
-	// intercepted the voice/game traffic at all.
+	// must be expanded BEFORE the leftover-macro sweep: otherwise the --wf-*
+	// whitelists lose every service port and winws2 never intercepts the
+	// voice/game traffic.
 	_getAllPorts(line);
 
 	static const std::regex port_vars{ R"(%[^%]+%)" };
@@ -271,9 +271,9 @@ void StrategiesZapret2::_luaDesyncNumberStrategy(std::string& str)
 	if (!str.starts_with("--lua-desync"))
 		return;
 
-	// manual numbering is respected: the counter follows the highest explicit number,
-	// auto numbers continue after it without collisions. several instances may share
-	// the same number - that is a composite strategy
+	// Manual numbering is respected: the counter follows the highest explicit
+	// number, auto numbers continue after it without collisions. Several
+	// instances may share the same number - that is a composite strategy.
 	std::smatch manual;
 	if (std::regex_search(str, manual, reg_manual_strategy))
 	{

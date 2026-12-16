@@ -135,8 +135,8 @@ void SelectList::clear()
 	if (!_created)
 		return;
 
-	// Remove old options explicitly: html("") only kills DOM nodes, the C++
-	// lambdas would stay exposed in saucer forever (persist subscriptions).
+	// Remove the previous options explicitly: html("") only kills DOM nodes,
+	// the C++ lambdas would stay exposed in saucer forever (persist subscriptions).
 	for (auto& opt : _options)
 		opt.second.remove();
 	_options.clear();
@@ -202,8 +202,8 @@ bool SelectList::_action(std::string action)
 		_hover = true;
 	else if (action == "leave")
 		_hover = false;
-	else if (constexpr std::string_view kPrefix{ "choose:" }; action.starts_with(kPrefix))
-		choose(std::string_view{ action }.substr(kPrefix.size()));
+	else if (constexpr std::string_view c_prefix{ "choose:" }; action.starts_with(c_prefix))
+		choose(std::string_view{ action }.substr(c_prefix.size()));
 
 	return false;
 }

@@ -8,21 +8,17 @@ import dom.utils_saucer;
 // -----------------------------------------------------------------------
 // Element — a lightweight handle to a JS node from the __dom[] registry.
 //
-// BRIDGE (allowed in this file):
-//   node creation/lookup, tree (append/prepend/remove/query),
-//   classes, text, styles, attributes, forms, events, measurements, clicks.
-// WIDGET (not part of this layer):
-//   the words tour/tooltip/select/list/panel/spotlight/dimmer/widget.
-//   Combinatorics over primitives lives in src/ui/, not here.
+// Bridge layer only: node creation/lookup, tree, classes, text, styles,
+// attributes, forms, events, measurements, clicks. Widget combinatorics
+// (tour/tooltip/select/list/panel/spotlight/dimmer) live in src/ui/, not here.
 //
 // Threading contract:
 //   - setters — fire-and-forget via execute, callable from the UI thread;
 //   - getters rect()/offsetSize()/viewport()/getAttr()/hasAttr()/
-//     valueStr()/isChecked()/hasClass() — blocking via
-//     evaluate + coco::await, background tasks ONLY
-//     (reference: Input::getValue). Never call from the UI thread:
-//     the guard (dom::onUiThread) detects it, logs and returns the
-//     default instead of deadlocking on the message loop.
+//     valueStr()/isChecked()/hasClass() — blocking via evaluate +
+//     coco::await, background tasks ONLY (reference: Input::getValue).
+//     Never call from the UI thread: dom::onUiThread detects it, logs and
+//     returns the default instead of deadlocking on the message loop.
 //
 // WebView2 notes (Release replays a slice of scripts):
 //   - create keep-first: if (!__dom[H]), or twins hijack handles;
@@ -168,7 +164,7 @@ export namespace ui::dom
 
 		void on(Event event, std::function<bool(std::string, js::Value)> func, std::string_view tag, ListenOpts opts = {}) const;
 
-		// --- Hover pop-up (universal, replaces widget tooltip) ------------
+		// --- Hover pop-up --------------------------------------------------
 		/// The pop-up follows the cursor, shown/hidden on mouseover/out.
 		/// The activity class is owned by the widget (CSS owner),
 		/// the shim knows no concrete classes.
