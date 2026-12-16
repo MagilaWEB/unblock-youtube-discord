@@ -45,6 +45,11 @@ void UiProxyTg::initialize()
 
 void UiProxyTg::updateStatus()
 {
+	// Ui::update() ticks every frame even before this tab is built; do not
+	// poison the one-shot state caches while the DOM handles are still invalid.
+	if (!_pill.valid() || !_pill_text.valid() || !_progress_tg->isCreate())
+		return;
+
 	_updateProgress();
 
 	const bool running	 = _tg_proxy.isRun();
