@@ -817,6 +817,8 @@ export class Ui final : public utils::DefaultInit,
 
 	// "Что здесь нового": GitHub Releases fetching + on-disk cache.
 	ui::dom::Element _changelog_body;
+	// Styled hover tooltip ("click to see more"), lives in <body> outside the card.
+	ui::dom::Element _changelog_tooltip;
 	ui::dom::Element _changelog_status;
 	BUTTON(_changelog_refresh);
 	std::mutex					_changelog_mutex;

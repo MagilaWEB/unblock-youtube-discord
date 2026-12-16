@@ -933,9 +933,9 @@ str_about_engines=Engines
 str_about_ui=Interface
 str_link_to_tutorial=Tutorial
 str_about_new_refresh=Refresh
-str_about_new_open=Open the release on GitHub
 str_about_new_loading=updating…
 str_about_new_none=no data
+str_about_new_click_hint=Click to see more details
 str_about_new_fresh=data from {}
 str_task_changelog_title=Refreshing the changelog
 

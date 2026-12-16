@@ -141,9 +141,36 @@ namespace
 		return readJsonString(obj, pos);
 	}
 
-	// The whole release description, normalized: CRLF/CR -> LF, line-end spaces
-	// trimmed, blank edges dropped. No line or character cap - the card shows
-	// the full text and CSS keeps the paragraphs (white-space: pre-line).
+	// The headline block ends at the first horizontal rule (---, ***, ___) or
+	// the first sub-heading (## / ###): the card keeps only what precedes it.
+	bool isHeadlineCut(std::string_view line)
+	{
+		std::size_t i = 0;
+		while (i < line.size() && (line[i] == ' ' || line[i] == '\t'))
+			++i;
+
+		const std::string_view trimmed = line.substr(i);
+		if (trimmed.starts_with("##"))
+			return true;
+
+		if (trimmed.size() < 3)
+			return false;
+
+		const char mark = trimmed.front();
+		if (mark != '-' && mark != '*' && mark != '_')
+			return false;
+
+		for (const char c : trimmed)
+			if (c != mark && c != ' ')
+				return false;
+
+		return true;
+	}
+
+	// The release headline block, normalized: CRLF/CR -> LF, line-end spaces
+	// trimmed, blank edges dropped. Only the "#" headline with its lead
+	// paragraphs is kept - everything from the first horizontal rule or the
+	// first "##" section onward stays on GitHub (a click on the card opens it).
 	std::string cleanBody(std::string body)
 	{
 		std::string normalized;
@@ -174,6 +201,9 @@ namespace
 			std::string_view line{ normalized.data() + start, stop - start };
 			while (!line.empty() && (line.back() == ' ' || line.back() == '\t'))
 				line.remove_suffix(1);
+
+			if (isHeadlineCut(line))
+				break;
 
 			out.append(line);
 			if (end == std::string::npos)

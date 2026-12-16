@@ -933,9 +933,9 @@ str_about_engines=Движки
 str_about_ui=Интерфейс
 str_link_to_tutorial=Обучение
 str_about_new_refresh=Обновить
-str_about_new_open=Открыть релиз на GitHub
 str_about_new_loading=обновление…
 str_about_new_none=нет данных
+str_about_new_click_hint=Кликните, чтобы посмотреть подробнее
 str_about_new_fresh=данные от {}
 str_task_changelog_title=Обновление списка изменений
 

@@ -659,6 +659,14 @@ void Ui::_updateChangelog()
 
 	_changelog_dirty = false;
 
+	// The styled tooltip lives in <body>, outside the card: drop the previous
+	// one before the card is rebuilt (every fetch repeats this).
+	if (_changelog_tooltip.valid())
+	{
+		_changelog_tooltip.remove();
+		_changelog_tooltip = {};
+	}
+
 	std::vector<ChangelogEntry> entries;
 	{
 		std::lock_guard lock{ _changelog_mutex };
@@ -676,17 +684,23 @@ void Ui::_updateChangelog()
 		}
 		else
 		{
+			// One shared styled tooltip for every release card (see hoverPopup).
+			_changelog_tooltip = ui::dom::create("p");
+			_changelog_tooltip.addClass("info_description").text(Localization::Str{ "str_about_new_click_hint" }());
+			ui::dom::body().append(_changelog_tooltip);
+
 			for (const auto& entry : entries)
 			{
 				auto release = ui::dom::create("div");
 				release.addClass("release");
 
-				// The card shows the whole release note, but the details live on
-				// GitHub (assets, links, comments) - a click opens that page.
+				// The card keeps only the release headline; the full note lives on
+				// GitHub (sections, assets, links) - a click opens that page, and a
+				// styled tooltip points at it on hover.
 				if (!entry.tag.empty())
 				{
 					const std::string url = "https://github.com/MagilaWEB/unblock-youtube-discord/releases/tag/" + entry.tag;
-					release.addClass("release-link").setAttr("title", Localization::Str{ "str_about_new_open" }());
+					release.addClass("release-link").hoverPopup(_changelog_tooltip, "info_description_active");
 					release.on(
 						ui::dom::Event::Click,
 						[url](std::string, js::Value) -> bool
