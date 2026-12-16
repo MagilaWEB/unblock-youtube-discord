@@ -18,68 +18,95 @@ namespace
 
 TEST_CASE("judgeAutoRound empty list never wins", "[auto][judge]")
 {
-	CHECK_FALSE(judgeAutoRound(0, 0, 0));
+	CHECK_FALSE(judgeAutoRound(0, 0));
 }
 
-TEST_CASE("judgeAutoRound no dead wins", "[auto][judge]")
+TEST_CASE("judgeAutoRound no exhausted wins", "[auto][judge]")
 {
-	CHECK(judgeAutoRound(0, 0, 1));
-	CHECK(judgeAutoRound(0, 0, 10));
+	CHECK(judgeAutoRound(0, 1));
+	CHECK(judgeAutoRound(0, 10));
 }
 
-TEST_CASE("judgeAutoRound 10 percent dead still wins", "[auto][judge]")
+TEST_CASE("judgeAutoRound 10 percent exhausted still wins", "[auto][judge]")
 {
 	// The share is taken over the whole standard list, not the judged subset.
-	CHECK(judgeAutoRound(1, 0, 10));
-	CHECK(judgeAutoRound(2, 0, 20));
-	CHECK(judgeAutoRound(0, 1, 10));
+	CHECK(judgeAutoRound(1, 10));
+	CHECK(judgeAutoRound(2, 20));
 }
 
-TEST_CASE("judgeAutoRound over 10 percent dead loses", "[auto][judge]")
+TEST_CASE("judgeAutoRound over 10 percent exhausted loses", "[auto][judge]")
 {
-	CHECK_FALSE(judgeAutoRound(2, 0, 10));
-	CHECK_FALSE(judgeAutoRound(1, 1, 10));
-	CHECK_FALSE(judgeAutoRound(1, 0, 3));
+	CHECK_FALSE(judgeAutoRound(2, 10));
+	CHECK_FALSE(judgeAutoRound(1, 3));
 }
 
 TEST_CASE("autoRoundDeadExceeded fail-fast", "[auto][judge]")
 {
-	CHECK_FALSE(autoRoundDeadExceeded(0, 0, 0));
-	CHECK_FALSE(autoRoundDeadExceeded(0, 0, 10));
-	CHECK_FALSE(autoRoundDeadExceeded(1, 0, 10));
-	CHECK(autoRoundDeadExceeded(2, 0, 10));
-	CHECK(autoRoundDeadExceeded(0, 2, 10));
-	CHECK(autoRoundDeadExceeded(1, 0, 3));
+	CHECK_FALSE(autoRoundDeadExceeded(0, 0));
+	CHECK_FALSE(autoRoundDeadExceeded(0, 10));
+	CHECK_FALSE(autoRoundDeadExceeded(1, 10));
+	CHECK(autoRoundDeadExceeded(2, 10));
+	CHECK(autoRoundDeadExceeded(1, 3));
 }
 
 TEST_CASE("autoRoundSettled empty never settles", "[auto][settle]")
 {
-	CHECK_FALSE(autoRoundSettled({}, makeSet({ "a.com" }), {}, {}, {}));
+	CHECK_FALSE(autoRoundSettled({}, makeSet({ "a.com" }), {}, {}));
 }
 
 TEST_CASE("autoRoundSettled waits for every host", "[auto][settle]")
 {
 	const auto expected = makeSet({ "a.com", "b.com" });
-	CHECK_FALSE(autoRoundSettled(expected, makeSet({ "a.com" }), {}, {}, {}));
-	CHECK_FALSE(autoRoundSettled(expected, {}, makeSet({ "a.com" }), {}, {}));
-	CHECK_FALSE(autoRoundSettled(expected, {}, {}, makeSet({ "a.com" }), {}));
-	CHECK(autoRoundSettled(expected, makeSet({ "a.com" }), makeSet({ "b.com" }), {}, {}));
-	CHECK(autoRoundSettled(expected, makeSet({ "a.com", "b.com" }), {}, {}, {}));
+	CHECK_FALSE(autoRoundSettled(expected, makeSet({ "a.com" }), {}, {}));
+	CHECK_FALSE(autoRoundSettled(expected, {}, makeSet({ "a.com" }), {}));
+	CHECK_FALSE(autoRoundSettled(expected, {}, {}, makeSet({ "a.com" })));
+	CHECK(autoRoundSettled(expected, makeSet({ "a.com" }), makeSet({ "b.com" }), {}));
+	CHECK(autoRoundSettled(expected, makeSet({ "a.com", "b.com" }), {}, {}));
 }
 
 TEST_CASE("autoRoundSettled unjudged host counts as terminal", "[auto][settle]")
 {
 	const auto expected = makeSet({ "a.com", "b.com" });
-	CHECK_FALSE(autoRoundSettled(expected, {}, {}, makeSet({ "a.com" }), {}));
-	CHECK(autoRoundSettled(expected, {}, {}, makeSet({ "a.com", "b.com" }), {}));
+	CHECK_FALSE(autoRoundSettled(expected, {}, {}, makeSet({ "a.com" })));
+	CHECK(autoRoundSettled(expected, {}, {}, makeSet({ "a.com", "b.com" })));
 }
 
-TEST_CASE("autoRoundSettled error host counts as terminal", "[auto][settle]")
+TEST_CASE("autoRoundSettled waits while a host is still being judged", "[auto][settle]")
 {
 	const auto expected = makeSet({ "a.com", "b.com" });
-	CHECK_FALSE(autoRoundSettled(expected, {}, {}, {}, makeSet({ "a.com" })));
-	CHECK(autoRoundSettled(expected, makeSet({ "a.com" }), {}, {}, makeSet({ "b.com" })));
-	CHECK(autoRoundSettled(expected, {}, {}, {}, makeSet({ "a.com", "b.com" })));
+
+	// b.com failed one strategy (ERR) and is still walking this config's ladder:
+	// it is in none of the terminal sets, so the round keeps waiting instead of
+	// rejecting a working config on a host that has not finished its test.
+	CHECK_FALSE(autoRoundSettled(expected, makeSet({ "a.com" }), {}, {}));
+
+	// Once b.com exhausts the ladder (or a probe with no verdict demotes it to
+	// unjudged), the round settles.
+	CHECK(autoRoundSettled(expected, makeSet({ "a.com" }), makeSet({ "b.com" }), {}));
+	CHECK(autoRoundSettled(expected, makeSet({ "a.com" }), {}, makeSet({ "b.com" })));
+}
+
+TEST_CASE("autoRoundConfirmed needs efficiency and coverage", "[auto][judge]")
+{
+	// 9 of 10 judged, all valid: 90% coverage, 100% efficiency.
+	CHECK(autoRoundConfirmed(9, 0, 0, 10));
+
+	// Too little of the standard list is judged yet: wait.
+	CHECK_FALSE(autoRoundConfirmed(8, 0, 0, 10));
+	CHECK_FALSE(autoRoundConfirmed(15, 0, 0, 20));
+
+	// 18 of 20 judged, 17 valid, 1 exhausted: 94.4% efficiency.
+	CHECK(autoRoundConfirmed(17, 0, 1, 20));
+
+	// 16 valid of 18 judged (1 error + 1 exhausted): 88.9% - below 92%.
+	CHECK_FALSE(autoRoundConfirmed(16, 1, 1, 20));
+
+	// Exactly 92% at enough coverage still confirms.
+	CHECK(autoRoundConfirmed(23, 0, 2, 27));
+
+	// No judged hosts or an empty list never confirms.
+	CHECK_FALSE(autoRoundConfirmed(0, 0, 0, 10));
+	CHECK_FALSE(autoRoundConfirmed(0, 0, 0, 0));
 }
 
 TEST_CASE("isHelperHostName mirrors helper filter", "[auto][hostname]")

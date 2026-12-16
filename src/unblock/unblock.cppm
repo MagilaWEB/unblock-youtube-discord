@@ -50,16 +50,22 @@ export std::map<std::string, StrategyRating> parseStrategyLadder(std::string_vie
  * every
 
  * *  LIST host through the running desync, lua marks fully-tried hosts
- *  exhausted). Header-inline so unit tests link without the engine. */
+ *  exhausted). Header-inline so unit tests link without the engine.
+ *
+ *  A host with an ERR verdict is still walking this config's internal strategy
+ *  ladder: Lua sends ERR on every failed strategy and EXHAUSTED only after all
+ *  of them, so an error host is in progress, not terminal — the round waits
+ *  until it becomes valid, exhausted or (after a fresh probe with no verdict)
+ *  unjudged. */
 export inline bool autoRoundSettled(
 	const std::unordered_set<std::string>& expected, const std::unordered_set<std::string>& valid, const std::unordered_set<std::string>& exhausted,
-	const std::unordered_set<std::string>& unjudged, const std::unordered_set<std::string>& errors
+	const std::unordered_set<std::string>& unjudged
 )
 {
 	if (expected.empty())
 		return false;
 	for (const auto& h : expected)
-		if (!valid.contains(h) && !exhausted.contains(h) && !unjudged.contains(h) && !errors.contains(h))
+		if (!valid.contains(h) && !exhausted.contains(h) && !unjudged.contains(h))
 			return false;
 	return true;
 }
@@ -69,20 +75,37 @@ export inline bool autoRoundSettled(
 export constexpr size_t autoRoundDeadPercent{ 10 };
 
 /** Confirmed effective when no more than 10% of the standard host list is
- *  dead (exhausted + errors). Unjudged hosts are neither alive nor dead: the
- *  helper has no verdict for them, so they never sink a working config. The
- *  share is taken over the whole list, not the judged subset — one dead host
- *  among three judged ones must not look like 33%. Empty list never wins. */
-export inline bool judgeAutoRound(size_t dead, size_t errors, size_t expected)
+ *  dead (exhausted: every strategy in this config's plan was tried and none
+ *  worked). Unjudged hosts are neither alive nor dead: the helper has no
+ *  verdict for them, so they never sink a working config. ERR hosts are still
+ *  walking the ladder and do not count as dead either. The share is taken
+ *  over the whole list, not the judged subset — one dead host among three
+ *  judged ones must not look like 33%. Empty list never wins. */
+export inline bool judgeAutoRound(size_t dead, size_t expected)
 {
-	return expected > 0 && (dead + errors) * 100 <= expected * autoRoundDeadPercent;
+	return expected > 0 && dead * 100 <= expected * autoRoundDeadPercent;
 }
 
-/** Fail-fast: more than 10% of the standard list is already dead — switch the
- *  config immediately instead of waiting for the rest of the list. */
-export inline bool autoRoundDeadExceeded(size_t dead, size_t errors, size_t expected)
+/** Fail-fast: more than 10% of the standard list is already exhausted —
+ *  switch the config immediately instead of waiting for the rest of the list. */
+export inline bool autoRoundDeadExceeded(size_t dead, size_t expected)
 {
-	return expected > 0 && (dead + errors) * 100 > expected * autoRoundDeadPercent;
+	return expected > 0 && dead * 100 > expected * autoRoundDeadPercent;
+}
+
+/** Early confirmation: the config holds a high share of working hosts among
+ *  the judged ones — the same efficiency the status orb shows: valid / (valid
+ *  + errors + exhausted) — while the judged part covers almost the whole
+ *  standard list. The caller has to see this hold for a few seconds before
+ *  accepting, so a burst of quick confirmations cannot outvote the untested
+ *  rest. */
+export constexpr size_t autoRoundWinPercent{ 92 };
+export constexpr size_t autoRoundWinCoveragePercent{ 90 };
+
+export inline bool autoRoundConfirmed(size_t valid, size_t errors, size_t exhausted, size_t expected)
+{
+	const size_t judged = valid + errors + exhausted;
+	return expected > 0 && judged > 0 && judged * 100 >= expected * autoRoundWinCoveragePercent && valid * 100 >= judged * autoRoundWinPercent;
 }
 
 /** Hostnames the helper can verdict (mirrors helper _isValidHost). */

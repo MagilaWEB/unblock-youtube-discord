@@ -1505,14 +1505,19 @@ void UiZapretPage::refreshExpectedHosts()
 	_ap_expected.text(hosts > 0 ? std::to_string(hosts) : Localization::Str{ "str_zapret_nodata" }());
 }
 
+std::unordered_set<std::string> UiZapretPage::_expectedHostSet() const
+{
+	const auto hosts = _ui->unblock()->testHostNames();
+	return std::unordered_set<std::string>{ hosts.begin(), hosts.end() };
+}
+
 size_t UiZapretPage::_expectedHosts() const
 {
 	// Bare hostnames of the current domain_test set. The passive round judges
 	// distinct hosts (it builds an unordered_set), so dedupe here too: the
 	// progress denominator must equal what the run counts, or a host shared by
 	// two service lists would keep the bar from reaching 100%.
-	const auto hosts = _ui->unblock()->testHostNames();
-	return std::unordered_set<std::string>{ hosts.begin(), hosts.end() }.size();
+	return _expectedHostSet().size();
 }
 
 void UiZapretPage::_autoStart()
@@ -1541,6 +1546,7 @@ void UiZapretPage::_armAutoPickCard(size_t expected)
 	// collects verdicts on live traffic (progress).
 	_automatically_strategy_cancel.store(false);
 	_pick_active.store(true);
+	_pick_expected_hosts = _expectedHostSet();
 	_pick_expected_count = expected;
 	if (_ap_expected.valid())
 		_ap_expected.text(std::to_string(expected));
@@ -1582,7 +1588,7 @@ void UiZapretPage::_runAutoPick(size_t expected)
 
 			callbacks.cancelled = [this] { return _automatically_strategy_cancel.load(); };
 
-			callbacks.progress = [this](std::string_view text) { _pickOnProgress(text); };
+			callbacks.progress = [this] { _pickOnProgress(); };
 
 			callbacks.iteration = [this, started_technology](std::string_view version, bool changed)
 			{ _pickOnIteration(version, changed, started_technology); };
@@ -1594,13 +1600,13 @@ void UiZapretPage::_runAutoPick(size_t expected)
 	);
 }
 
-void UiZapretPage::_pickOnProgress(std::string_view text)
+void UiZapretPage::_pickOnProgress()
 {
-	// Verdicts are arriving on live traffic: the probe stage is up.
+	// Verdicts are arriving on live traffic: the probe stage is up. The verdict
+	// line keeps the card's own running hint; the steps and counters carry the
+	// live state instead of the old modal description.
 	setStep(_ap_step1, "done");
 	setStep(_ap_step2, "run");
-	if (_ap_verdict.valid())
-		_ap_verdict.text(std::string{ text });
 }
 
 void UiZapretPage::_pickOnIteration(std::string_view version, bool changed, Technology started_technology)
@@ -1703,10 +1709,18 @@ void UiZapretPage::_syncPickCounters()
 	if (!_pick_active.load())
 		return;
 
-	const auto valid	 = _ui->unblock()->helperValidHosts().size();
-	const auto checking	 = _ui->unblock()->helperCheckingHosts().size();
-	const auto errors	 = _ui->unblock()->helperErrorHosts().size();
-	const auto exhausted = _ui->unblock()->helperExhaustedHosts().size();
+	// Counts are over the expected host list the round actually judges, not
+	// every host the helper has ever seen: the probe card must agree with
+	// "Ожидаемые хосты" and not run past it with hosts from live traffic.
+	const auto in_expected = [this](const std::string& host) { return _pick_expected_hosts.contains(host); };
+
+	const auto valid =
+		static_cast<size_t>(std::ranges::count_if(_ui->unblock()->helperValidHosts(), [&](const auto& kv) { return in_expected(kv.first); }));
+	const auto checking = static_cast<size_t>(std::ranges::count_if(_ui->unblock()->helperCheckingHosts(), in_expected));
+	const auto errors =
+		static_cast<size_t>(std::ranges::count_if(_ui->unblock()->helperErrorHosts(), [&](const auto& kv) { return in_expected(kv.first); }));
+	const auto exhausted =
+		static_cast<size_t>(std::ranges::count_if(_ui->unblock()->helperExhaustedHosts(), [&](const auto& kv) { return in_expected(kv.first); }));
 
 	if (_ap_counters.valid())
 		_ap_counters.text(utils::format(Localization::Str{ "str_pick_counters" }(), valid, checking, errors, exhausted));

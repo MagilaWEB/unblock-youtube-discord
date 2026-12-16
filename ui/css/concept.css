@@ -1201,8 +1201,9 @@
 }
 
 .ap-verdict {
-	color    : var(--text-faint);
-	font-size: 12px;
+	color      : var(--text-faint);
+	font-size  : 12px;
+	line-height: 1.45;
 }
 
 .ap-verdict.ok {

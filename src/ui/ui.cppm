@@ -530,8 +530,12 @@ export class UiZapretPage
 
 	// Autopick card (two live stages + verdict), driven by AutoStrategyRunner.
 	BUTTON(_cancel_auto_config);
-	std::atomic_bool _pick_active{ false };
-	size_t			 _pick_expected_count{ 0 };
+	std::atomic_bool				_pick_active{ false };
+	size_t							_pick_expected_count{ 0 };
+	// Hosts the running pick judges: the card's counters are filtered to this
+	// set so they agree with "Ожидаемые хосты" instead of counting hosts the
+	// helper has seen from live traffic outside the enabled services.
+	std::unordered_set<std::string> _pick_expected_hosts;
 
 	// Direct handles for the mock's autopick card and hero metrics: the
 	// markup is static in main.html, only the values are written from here.
@@ -685,7 +689,7 @@ private:
 	void _initAutopick();
 	void _runAutoPick(size_t expected);
 	void _armAutoPickCard(size_t expected);
-	void _pickOnProgress(std::string_view text);
+	void _pickOnProgress();
 	void _pickOnIteration(std::string_view version, bool changed, Technology started_technology);
 	void _pickOnFinished(const AutoStrategyResult& result);
 	void _pickOnWon(const AutoStrategyResult& result);
@@ -695,7 +699,8 @@ private:
 
 	/** Expected host count: the bare hosts of the current domain_test set (what
 	 *  LIST: carries and the passive round judges). */
-	[[nodiscard]] size_t _expectedHosts() const;
+	[[nodiscard]] size_t						  _expectedHosts() const;
+	[[nodiscard]] std::unordered_set<std::string> _expectedHostSet() const;
 
 	/** Masonry: bind the columns/cards and height-pack the cards into them. */
 	void _initMasonry();

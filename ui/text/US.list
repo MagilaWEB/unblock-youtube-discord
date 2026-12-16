@@ -140,32 +140,6 @@ str_window_info_testing=Testing info
 str_secondary_window_description_info_domain=Domain test results:
 str_window_title_info_result=Results: {}%
 
-// Secondary Window auto start wait
-str_window_auto_start_wait_description=Selecting configuration...
-This can take a very long time: Zapret tries hundreds of bypass strategies, verifying each potentially working one through zapret-helper.
-Factors:
-• Internet quality
-• Resource availability
-• ISP blocking level
-
-str_window_auto_start_wait_description_zapret1=Selecting configuration...
-This can take a very long time: classic Zapret iterates over bypass strategies, verifying each one with a plain request.
-Factors:
-• Internet quality
-• Resource availability
-• ISP blocking level
-
-str_window_auto_start_wait_name_strategy_description=Testing bypass option:
-├ Configuration: [{}]
-└ Strategies version: [{}]
-
-str_window_auto_start_wait_name_strategy_description_zapret1=Testing bypass option:
-├ Configuration: [{}]
-├ Strategies version: [{}]
-└ Fake profile: [{}]
-
-str_window_auto_start_wait_live=Alive: {} | Checking: {} | Errors: {} | Dead: {}
-
 str_window_configuration_selection_error=Automatic selection failed
 Possible reasons:
 • Resources not responding
@@ -794,7 +768,7 @@ str_card_ladder_title=Strategy ladder
 str_ladder_empty=no confirmed hosts
 
 // Autopick card
-str_pick_running=The scan runs in the background and does not block the window. If the service does not come up, the scan stops.
+str_pick_running=Testing the bypass option runs in the background and does not block the window. This may take a while.
 str_pick_stage_change=Switching the config
 str_pick_stage_probe=Probing the config
 str_pick_counters=valid {} · checking {} · errors {} · exhausted {}
@@ -898,9 +872,9 @@ str_verdict_filter_placeholder=Filter by host…
 str_verdict_report=Send report
 str_card_maintenance_title=Maintenance
 str_card_maintenance_chip=app section, not from the mock
-str_verdict_banner_note=This attempt's verdict: config {} holds {} of {} hosts. Dead {} ({}%) — {} errors and {} exhausted, {} more checking.
-str_verdict_banner_ok=The autopick threshold (dead ≤10%) is met, no need to change the config.
-str_verdict_banner_bad=The autopick threshold (dead ≤10%) is not met — the config should be changed.
+str_verdict_banner_note=This attempt's verdict: config {} holds {} of {} hosts. Exhausted {} ({}%) — {} with errors still trying, {} checking.
+str_verdict_banner_ok=The autopick threshold (exhausted ≤10%) is met, no need to change the config.
+str_verdict_banner_bad=The autopick threshold (exhausted ≤10%) is not met — the config should be changed.
 
 // Concept DNS page
 str_dns_lead=A separate unblock_dns service with no window. It returns honest DNS answers: regional blocks and ISP DNS spoofing are its job, not zapret's.

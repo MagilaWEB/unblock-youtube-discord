@@ -9,11 +9,6 @@ AutoStrategyRunner::AutoStrategyRunner(Unblock& unblock) : _unblock(unblock)
 {
 }
 
-std::string_view AutoStrategyRunner::_waitDescription(Technology technology)
-{
-	return technology == Technology::Zapret1 ? "str_window_auto_start_wait_description_zapret1" : "str_window_auto_start_wait_description";
-}
-
 void AutoStrategyRunner::run(Technology technology, std::string_view start_version, const Callbacks& callbacks)
 {
 	_current_version = std::string{ start_version };
@@ -96,26 +91,11 @@ void AutoStrategyRunner::run(Technology technology, std::string_view start_versi
 		}
 
 		const std::string strategy_name = _unblock.getNameStrategies(technology);
-		std::string		  text_desc;
-
-		// On Zapret1 the same config is retried with every fake profile, so the
-		// description names the active one — otherwise iterations look like a
-		// stuck loop.
-		if (technology == Technology::Zapret1)
-			text_desc = Localization::Str{ "str_window_auto_start_wait_name_strategy_description_zapret1",
-										   strategy_name,
-										   _current_version,
-										   _unblock.fakeBinKey(technology) }();
-		else
-			text_desc = Localization::Str{ "str_window_auto_start_wait_name_strategy_description", strategy_name, _current_version }();
-
-		text_desc.insert(0, "\n");
-		text_desc.insert(0, Localization::Str{ _waitDescription(technology) }());
 
 		if (callbacks.progress)
-			callbacks.progress(text_desc);
+			callbacks.progress();
 
-		if (technology == Technology::Zapret2 ? _runPassiveRound(technology, text_desc, callbacks) : _runTestingRound(callbacks))
+		if (technology == Technology::Zapret2 ? _runPassiveRound(technology, callbacks) : _runTestingRound(callbacks))
 		{
 			AutoStrategyResult result{};
 			result.won		= true;
@@ -178,7 +158,7 @@ bool AutoStrategyRunner::_tryNext(Technology technology, const Callbacks& callba
 	return false;
 }
 
-bool AutoStrategyRunner::_runPassiveRound(Technology technology, std::string_view header, const Callbacks& callbacks)
+bool AutoStrategyRunner::_runPassiveRound(Technology technology, const Callbacks& callbacks)
 {
 	auto								  expected_hosts = _unblock.testHostNames();
 	const std::unordered_set<std::string> expected(expected_hosts.begin(), expected_hosts.end());
@@ -195,15 +175,25 @@ bool AutoStrategyRunner::_runPassiveRound(Technology technology, std::string_vie
 	// Passive round: no curl testing here at all. The helper probes every LIST
 	// host through the running desync, lua marks fully-tried hosts exhausted.
 	// Verdict rule: the config is good while no more than 10% of the standard
-	// host list is dead (exhausted + errors); unjudged hosts are neither dead
-	// nor alive. Fail fast once more than 10% is dead, wait until every
-	// expected host is terminal (valid/exhausted/unjudged/error) otherwise.
-	bool		settled = expected.empty();
-	size_t		valid_count{ 0 };
-	size_t		exhausted_count{ 0 };
-	size_t		error_count{ 0 };
-	std::string last_live;
-	auto		last_live_at = std::chrono::steady_clock::now() - std::chrono::seconds(10);
+	// host list is exhausted (every strategy in the config's plan failed).
+	// ERR from Lua is a per-strategy failure: the host is still walking the
+	// ladder inside this config, so error hosts are in progress and neither
+	// fail the config nor let the round settle. Unjudged hosts are neither dead
+	// nor alive. Fail fast once more than 10% is exhausted, wait until every
+	// expected host is terminal (valid/exhausted/unjudged) otherwise. A config
+	// whose efficiency (valid among judged) stays at least 92% over at least
+	// 90% of the list for 5 seconds is confirmed early, without waiting for the
+	// last stragglers.
+	bool   settled = expected.empty();
+	size_t valid_count{ 0 };
+	size_t exhausted_count{ 0 };
+	size_t error_count{ 0 };
+
+	// Early confirmation: the config already works for almost everyone and
+	// keeps that efficiency for a few seconds — accept it without waiting for
+	// the last hosts in check or a transient error to resolve.
+	constexpr auto										 c_early_win_hold = std::chrono::seconds(5);
+	std::optional<std::chrono::steady_clock::time_point> win_since;
 
 	while (!settled)
 	{
@@ -234,38 +224,38 @@ bool AutoStrategyRunner::_runPassiveRound(Technology technology, std::string_vie
 				error_set.insert(host);
 
 		// Unjudged hosts are not dead: the helper has no verdict for them, so
-		// they count neither as a failure nor against confirmation. Only the
-		// exhausted (every strategy tried) and errored hosts are dead, and the
-		// share is measured over the standard host list, not the judged subset.
+		// they count neither as a failure nor against confirmation. ERR hosts
+		// are also in progress — Lua has only rejected one strategy of this
+		// config's ladder for them. Only exhausted hosts (every strategy tried)
+		// are dead, and the share is measured over the standard host list, not
+		// the judged subset.
 		valid_count		= valid_set.size();
 		exhausted_count = exhausted_set.size();
 		error_count		= error_set.size();
 
-		// DOM bridge from the worker: at most every 2s and only on change,
-		// never a blind 2Hz hammer.
-		const auto now	= std::chrono::steady_clock::now();
-		auto	   live = std::string{ header } + "\n"
-						+ Localization::Str{ "str_window_auto_start_wait_live",
-											 valid_count,
-											 _unblock.helperCheckingHosts().size(),
-											 error_count,
-											 exhausted_set.size() }();
-
-		if (live != last_live && now - last_live_at >= std::chrono::seconds(2))
+		// Early confirmation: high efficiency across enough of the tested list,
+		// held for a few seconds. The hold resets as soon as the efficiency or
+		// coverage drops, so a single burst of fast confirmations cannot accept
+		// a config on too little data.
+		const auto now = std::chrono::steady_clock::now();
+		if (autoRoundConfirmed(valid_count, error_count, exhausted_count, expected_count))
 		{
-			last_live	 = std::move(live);
-			last_live_at = now;
-
-			if (callbacks.progress)
-				callbacks.progress(last_live);
+			if (!win_since)
+				win_since = now;
+			else if (now - *win_since >= c_early_win_hold)
+				return true;
+		}
+		else
+		{
+			win_since.reset();
 		}
 
-		// Fail-fast: more than 10% of the standard list is already dead —
+		// Fail-fast: more than 10% of the standard list is already exhausted —
 		// switch the config now instead of waiting for the whole list.
-		if (autoRoundDeadExceeded(exhausted_count, error_count, expected_count))
+		if (autoRoundDeadExceeded(exhausted_count, expected_count))
 			return false;
 
-		if (!(settled = autoRoundSettled(expected, valid_set, exhausted_set, unjudged_set, error_set)))
+		if (!(settled = autoRoundSettled(expected, valid_set, exhausted_set, unjudged_set)))
 			std::this_thread::sleep_for(std::chrono::milliseconds(500));
 	}
 
@@ -275,7 +265,7 @@ bool AutoStrategyRunner::_runPassiveRound(Technology technology, std::string_vie
 	if (!_unblock.isRun(technology))
 		return false;
 
-	return judgeAutoRound(exhausted_count, error_count, expected_count);
+	return judgeAutoRound(exhausted_count, expected_count);
 }
 
 bool AutoStrategyRunner::_runTestingRound(const Callbacks& callbacks)
