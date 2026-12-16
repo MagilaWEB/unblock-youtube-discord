@@ -27,6 +27,11 @@ namespace
 	// config heal until the deletion completes.
 	constexpr u32 c_error_service_marked_for_delete = 1'072;
 
+	// ERROR_FILE_NOT_FOUND at the start stage: the SCM could not find the
+	// service image itself - the registered binary is missing or its path no
+	// longer resolves.
+	constexpr u32 c_error_file_not_found = 2;
+
 	std::string localized(pcstr key)
 	{
 		return Localization::Str{ key }();
@@ -273,6 +278,9 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		// which only proves the image runs outside the SCM, so the structural
 		// reason must drive the verdict instead of sending the user after rights.
 		Disabled,
+		// The SCM could not find the service image at start (file-not-found):
+		// the binary is missing or its registered path no longer resolves.
+		ImageMissing,
 		Probe,
 		Scm,
 		ExitCode,
@@ -293,28 +301,30 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 			return 0;
 		case Cause::Disabled:
 			return 1;
-		case Cause::Probe:
+		case Cause::ImageMissing:
 			return 2;
-		case Cause::Scm:
+		case Cause::Probe:
 			return 3;
-		case Cause::ExitCode:
+		case Cause::Scm:
 			return 4;
-		case Cause::Antivirus:
+		case Cause::ExitCode:
 			return 5;
-		case Cause::Registration:
+		case Cause::Antivirus:
 			return 6;
-		case Cause::Driver:
+		case Cause::Registration:
 			return 7;
-		case Cause::Conflict:
+		case Cause::Driver:
 			return 8;
-		case Cause::Rights:
+		case Cause::Conflict:
 			return 9;
-		case Cause::Path:
+		case Cause::Rights:
 			return 10;
-		case Cause::None:
+		case Cause::Path:
 			return 11;
+		case Cause::None:
+			return 12;
 		}
-		return 11;
+		return 12;
 	};
 
 	Cause cause	  = Cause::None;
@@ -590,6 +600,16 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		promote(Cause::Disabled);
 	}
 
+	// The SCM could not find the service image at start (ERROR_FILE_NOT_FOUND):
+	// the registered binary is missing or the path no longer resolves. Only when
+	// our own file check still sees the binary - when it is really gone, the
+	// Antivirus cause above already owns the verdict with better advice.
+	if (failure.stage == ServiceFailure::Stage::Start && failure.win32_error == c_error_file_not_found && !file_gone)
+	{
+		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_image_missing"));
+		promote(Cause::ImageMissing);
+	}
+
 	if (evidence.registration_known)
 	{
 		if (!evidence.expected_binary.empty() && iContains(evidence.registered_command, evidence.expected_binary))
@@ -722,6 +742,14 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		report.verdict	= localized("str_diag_verdict_disabled");
 		report.summary += "\n\n" + localized("str_diag_summary_disabled");
 		add_recommendation(localized("str_diag_rec_disabled_1"));
+		break;
+
+	case Cause::ImageMissing:
+		report.verdict	= localized("str_diag_verdict_image_missing");
+		report.summary += "\n\n" + localized("str_diag_summary_image_missing");
+		add_recommendation(utils::format(localized("str_diag_rec_image_missing_1"), failure.binary_path));
+		add_recommendation(localized("str_diag_rec_image_missing_2"));
+		add_recommendation(localized("str_diag_rec_image_missing_3"));
 		break;
 
 	case Cause::Registration:

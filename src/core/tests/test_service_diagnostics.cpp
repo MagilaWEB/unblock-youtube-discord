@@ -34,6 +34,7 @@ struct DiagnosticsFixture
 			ofs << "str_diag_verdict_registration=VERDICT_REGISTRATION\n";
 			ofs << "str_diag_verdict_disabled=VERDICT_DISABLED\n";
 			ofs << "str_diag_verdict_delete_pending=VERDICT_DELETE_PENDING\n";
+			ofs << "str_diag_verdict_image_missing=VERDICT_IMAGE_MISSING\n";
 			ofs << "str_diag_verdict_scm=VERDICT_SCM\n";
 			ofs << "str_diag_verdict_probe_exit=VERDICT_PROBE_EXIT {}\n";
 			ofs << "str_diag_verdict_conflict=VERDICT_CONFLICT {}\n";
@@ -399,6 +400,23 @@ TEST_CASE("Diagnostics: a service marked for deletion outranks the disabled verd
 	// the registration, so "enable the service" would send the user in circles.
 	CHECK(report.verdict == "VERDICT_DELETE_PENDING");
 	CHECK(report.fullText().contains("str_diag_check_service_delete_pending"));
+}
+
+TEST_CASE("Diagnostics: a start refused with file-not-found gets the missing-image verdict", "[service_diagnostics]")
+{
+	DiagnosticsFixture fx;
+
+	auto failure			= makeFailure();
+	failure.stage			= ServiceFailure::Stage::Start;
+	failure.win32_error		= 2;	// ERROR_FILE_NOT_FOUND
+	failure.win32_exit_code = 1'077;
+
+	auto report = buildReport(failure, cleanEvidence());
+
+	// The SCM could not find the service image while our own check still sees
+	// the binary: the verdict must name the missing file, not the SCM journal.
+	CHECK(report.verdict == "VERDICT_IMAGE_MISSING");
+	CHECK(report.fullText().contains("str_diag_check_service_image_missing"));
 }
 
 TEST_CASE("Diagnostics: probe 1063 is not indicative and does not raise the verdict", "[service_diagnostics]")
