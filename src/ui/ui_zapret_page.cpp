@@ -29,35 +29,6 @@ import unblock.auto_strategy_runner;
 
 namespace
 {
-	// Service glyph for the .ico slot: an inline SVG, mirroring the concept
-	// mock's serviceIcons. The localized titles hold the bare name, so the
-	// icon is drawn by the widget instead of an emoji glyph in the text.
-	std::string serviceIcon(std::string_view service)
-	{
-		static const std::map<std::string_view, std::string_view> icons{
-			{		  "youtube",
-			 R"svg(<path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.2V8.8l5.3 3.2Z"/>)svg" },
-			{		  "discord",
-			 R"svg(<path d="M8.5 9.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/><path d="M8 5.5c2-.5 6-.5 8 0l1.6 10.2a11 11 0 0 1-2.9 1l-.7-1.4a8 8 0 0 0-3.9 0l-.7 1.4a11 11 0 0 1-2.9-1L8 5.5Z"/>)svg"														   },
-			{	   "cloudflare",																																									 R"svg(<path d="M4 15.5h13a3 3 0 0 0 .4-6A5 5 0 0 0 8 8.6 4 4 0 0 0 4 15.5Z"/>)svg" },
-			{		"instagram",
-			 R"svg(<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="0.9"/>)svg"																																	   },
-			{		 "facebook",																																						  R"svg(<path d="M14 8h2V5h-2a4 4 0 0 0-4 4v2H8v3h2v7h3v-7h2.4l.6-3H13V9a1 1 0 0 1 1-1Z"/>)svg" },
-			{			"x.com",																																				 R"svg(<path d="m4 4 7.2 9.3L4.4 20h2.3l5.6-5.5L16.9 20H20l-7.4-9.6L19.4 4h-2.3l-5 4.9L8.1 4H4Z"/>)svg" },
-			{ "torrent_tracers",																																							 R"svg(<path d="M12 3v13M12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="m7 9 5-6 5 6"/>)svg" },
-			{		 "game_mod",																																	   R"svg(<path d="M7 10h4M9 8v4M15.5 9.5h.01M17.5 12h.01"/><rect x="2.5" y="6" width="19" height="12" rx="4"/>)svg" },
-			{	   "torproject",																																			 R"svg(<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>)svg" },
-			{		"speedtest",																																													R"svg(<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4.5-6"/>)svg" },
-			{		   "amazon",																																	   R"svg(<path d="M4 8h13l-1.4 7.2a2 2 0 0 1-2 1.6H8a2 2 0 0 1-2-1.6L4 8Z"/><path d="M9 8V6a2 2 0 0 1 4 0v2"/>)svg" },
-			{			  "tld",																																										  R"svg(<path d="M4 6h16M4 12h10M4 18h16"/><circle cx="17" cy="12" r="2"/>)svg" },
-		};
-
-		if (const auto it = icons.find(service); it != icons.end())
-			return std::string{ R"svg(<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">)svg" }
-				 + std::string{ it->second } + "</svg>";
-
-		return {};
-	}
 
 	std::string formatUptime(std::chrono::seconds total)
 	{
@@ -547,13 +518,13 @@ void UiZapretPage::_listEnableServices()
 	for (auto& [name, check_box] : _list_enable_services)
 	{
 		// The concept card carries the glyph in .ico and the name in .name.
-		// The localized title is the bare name; the glyph is an SVG drawn here.
+		// The localized title is the bare name; the glyph is painted by CSS
+		// from the toggle id (_unblock_to_list_<name>).
 		check_box->create(
 			"#services",
 			Localization::Str{ std::string{ "str_unblock_enable_" + name + "_title" } },
 			Localization::Str{ std::string{ "str_unblock_enable_" + name + "_description" } }
 		);
-		check_box->setIcon(serviceIcon(name));
 
 		// Second line = the service's host count, straight from its own list
 		// files (configs/blacklist + configs/ip-set, plus user overrides).

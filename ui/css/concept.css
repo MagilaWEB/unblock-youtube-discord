@@ -745,6 +745,7 @@
 }
 
 .svc .ico {
+	--svc-icon   : url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E");
 	width        : 26px;
 	height       : 26px;
 	border-radius: 8px;
@@ -762,9 +763,67 @@
 	color     : var(--ok);
 }
 
-.svc .ico svg {
-	width : 15px;
-	height: 15px;
+/* The glyph is a CSS mask painted in currentColor: the .ico square stays
+   empty in the DOM and the enabled state tints the icon with its color.
+   Icons are keyed by the toggle ids (_unblock_to_list_<service>) set from
+   configs/service_setting.config; an unknown service keeps the transparent
+   default mask and shows no glyph. */
+.svc .ico::before {
+	content                 : "";
+	width                   : 15px;
+	height                  : 15px;
+	background-color        : currentColor;
+	-webkit-mask            : var(--svc-icon) center / contain no-repeat;
+	mask                    : var(--svc-icon) center / contain no-repeat;
+}
+
+#_unblock_to_list_youtube .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.2V8.8l5.3 3.2Z'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_discord .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M8.5 9.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm7 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z'/%3E%3Cpath d='M8 5.5c2-.5 6-.5 8 0l1.6 10.2a11 11 0 0 1-2.9 1l-.7-1.4a8 8 0 0 0-3.9 0l-.7 1.4a11 11 0 0 1-2.9-1L8 5.5Z'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_cloudflare .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M4 15.5h13a3 3 0 0 0 .4-6A5 5 0 0 0 8 8.6 4 4 0 0 0 4 15.5Z'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_instagram .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='5'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Ccircle cx='17.2' cy='6.8' r='0.9'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_facebook .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M14 8h2V5h-2a4 4 0 0 0-4 4v2H8v3h2v7h3v-7h2.4l.6-3H13V9a1 1 0 0 1 1-1Z'/%3E%3C/svg%3E");
+}
+
+/* The x.com id carries a dot, hence the escaped id selector. */
+#_unblock_to_list_x\.com .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='m4 4 7.2 9.3L4.4 20h2.3l5.6-5.5L16.9 20H20l-7.4-9.6L19.4 4h-2.3l-5 4.9L8.1 4H4Z'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_torrent_tracers .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M12 3v13M12 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z'/%3E%3Cpath d='m7 9 5-6 5 6'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_game_mod .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M7 10h4M9 8v4M15.5 9.5h.01M17.5 12h.01'/%3E%3Crect x='2.5' y='6' width='19' height='12' rx='4'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_torproject .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1.4'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_speedtest .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M4 17a8 8 0 1 1 16 0'/%3E%3Cpath d='m12 17 4.5-6'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_amazon .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M4 8h13l-1.4 7.2a2 2 0 0 1-2 1.6H8a2 2 0 0 1-2-1.6L4 8Z'/%3E%3Cpath d='M9 8V6a2 2 0 0 1 4 0v2'/%3E%3C/svg%3E");
+}
+
+#_unblock_to_list_tld .ico {
+	--svc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7'%3E%3Cpath d='M4 6h16M4 12h10M4 18h16'/%3E%3Ccircle cx='17' cy='12' r='2'/%3E%3C/svg%3E");
 }
 
 .svc .body {

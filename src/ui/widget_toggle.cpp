@@ -38,9 +38,9 @@ void Toggle::create(std::string_view selector, Localization::Str title, Localiza
 	else
 		parent.append(_root);
 
-	_icon = ui::dom::create("span");
-	_icon.addClass("ico");
-	_root.append(_icon);
+	auto icon = ui::dom::create("span");
+	icon.addClass("ico");
+	_root.append(icon);
 
 	auto body = ui::dom::create("div");
 	body.addClass("body");
@@ -97,15 +97,6 @@ void Toggle::addEventClick(std::function<bool(JSArgs)>&& callback)
 		return;
 
 	_event_click[_name].push_back(std::move(callback));
-}
-
-void Toggle::setIcon(std::string svg)
-{
-	if (!_created)
-		return;
-
-	// The icon slot holds inline markup (an SVG), not a text glyph.
-	_icon.html(svg);
 }
 
 void Toggle::setHint(std::string text)

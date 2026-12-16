@@ -11,7 +11,6 @@ import ui.widget_base_element;
 // The description keeps the hover pop-up (info_description).
 export class Toggle final : public BaseElement
 {
-	ui::dom::Element _icon;
 	ui::dom::Element _name_label;
 	ui::dom::Element _hint_label;
 	ui::dom::Element _description;	  // hover pop-up, lives in <body> (info_description)
@@ -26,8 +25,6 @@ public:
 	void create(std::string_view selector, Localization::Str title, Localization::Str description, bool first = false);
 	void addEventClick(std::function<bool(JSArgs)>&& callback);
 
-	/** Icon shown in the .ico square (inline SVG markup, no text glyph). */
-	void setIcon(std::string svg);
 	/** Optional second line under the name (a hint, a count). */
 	void setHint(std::string text);
 
