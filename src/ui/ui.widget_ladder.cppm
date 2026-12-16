@@ -10,8 +10,8 @@ import ui.widget_base_element;
 // Strategy ladder: one .rung per strategy with its host coverage plus the
 // Lua-reported weight (decayed score) and measured speed where available.
 // Only real data — `helperValidHosts()` gives (host, strategy) for coverage,
-// the Lua rating exports weight and speed. Weight/speed left at 0 render as
-// an honest "no data".
+// the Lua rating exports weight and speed. Weight/speed left unset render as
+// an honest "no data"; scores are signed (a failed strategy goes negative).
 //
 // The rows are updated in place: weight and speed drift every second, and a
 // full rebuild would make the whole card flicker and reflow on each tick.
@@ -23,8 +23,9 @@ public:
 		std::string label;
 		int			number{ -1 };	 // strategy number for the badge; -1 = show the row order
 		size_t		hosts{ 0 };
-		double		weight{ 0.0 };	  // decayed score (Lua); 0 = not measured
-		double		speed{ 0.0 };	  // measured goodput B/s (Lua); 0 = not measured
+		bool		has_weight{ false };	// false = Lua has no rating for this row
+		double		weight{ 0.0 };			// decayed score (Lua); negative when failed
+		double		speed{ 0.0 };			// measured goodput B/s (Lua); 0 = not measured
 
 		bool operator==(const Row&) const = default;
 	};

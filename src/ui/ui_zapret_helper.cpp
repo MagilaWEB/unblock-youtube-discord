@@ -116,8 +116,13 @@ void UiZapretHelper::_syncLadder()
 
 	// Quantize to what the row actually prints (w=0.01, v=0.1 KB/s): the raw
 	// doubles drift on every tick, and an unchanged render must not touch the
-	// DOM at all.
-	const auto quant = [](double value, double step) { return std::round(value / step) * step; };
+	// DOM at all. Keep positive zero so a failed strategy rounding to zero
+	// does not print "-0.00".
+	const auto quant = [](double value, double step)
+	{
+		const double rounded = std::round(value / step) * step;
+		return rounded == 0.0 ? 0.0 : rounded;
+	};
 
 	std::set<std::string> names;
 	for (const auto& entry : counts)
@@ -138,8 +143,9 @@ void UiZapretHelper::_syncLadder()
 
 		if (const auto it = rating.find(name); it != rating.end())
 		{
-			row.weight = quant(it->second.weight, 0.01);
-			row.speed  = quant(it->second.speed, 102.4);
+			row.has_weight = true;
+			row.weight	   = quant(it->second.weight, 0.01);
+			row.speed	   = quant(it->second.speed, 102.4);
 		}
 
 		rows.push_back(std::move(row));
@@ -147,13 +153,18 @@ void UiZapretHelper::_syncLadder()
 
 	// Best first: weight, then coverage, then the name. The name is not
 	// cosmetic: without a total order std::ranges::sort may permute equal
-	// weights on every tick, and the rows would visibly swap places.
+	// weights on every tick, and the rows would visibly swap places. A row
+	// without a Lua rating ranks as a fresh 0-score strategy above negative
+	// (failed) ones.
+	const auto sort_weight = [](const Ladder::Row& row) { return row.has_weight ? row.weight : 0.0; };
 	std::ranges::sort(
 		rows,
-		[](const Ladder::Row& a, const Ladder::Row& b)
+		[&sort_weight](const Ladder::Row& a, const Ladder::Row& b)
 		{
-			if (a.weight != b.weight)
-				return a.weight > b.weight;
+			const double wa = sort_weight(a);
+			const double wb = sort_weight(b);
+			if (wa != wb)
+				return wa > wb;
 			if (a.hosts != b.hosts)
 				return a.hosts > b.hosts;
 			return a.label < b.label;

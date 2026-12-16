@@ -121,8 +121,9 @@ void Ladder::setRows(std::vector<Row> rows)
 	size_t max_hosts  = 1;
 	for (const auto& row : rows)
 	{
-		max_weight = std::max(max_weight, row.weight);
-		max_hosts  = std::max(max_hosts, row.hosts);
+		if (row.has_weight)
+			max_weight = std::max(max_weight, row.weight);
+		max_hosts = std::max(max_hosts, row.hosts);
 	}
 
 	bool					 created_any = false;
@@ -170,15 +171,16 @@ void Ladder::setRows(std::vector<Row> rows)
 			widgets.cache_meta = meta;
 		}
 
-		const std::string count = data.weight > 0.0 ? utils::format("w={:.2f}", data.weight) : std::string{ "w=—" };
+		const std::string count = data.has_weight ? utils::format("w={:.2f}", data.weight) : std::string{ "w=—" };
 		if (widgets.cache_count != count)
 		{
 			widgets.count.text(count);
 			widgets.cache_count = count;
 		}
 
-		const double	  ratio = max_weight > 0.0 ? data.weight / max_weight : static_cast<double>(data.hosts) / static_cast<double>(max_hosts);
-		const std::string fill	= utils::format("{:.0f}%", std::clamp(ratio, 0.0, 1.0) * 100.0);
+		const double ratio =
+			data.has_weight && max_weight > 0.0 ? data.weight / max_weight : static_cast<double>(data.hosts) / static_cast<double>(max_hosts);
+		const std::string fill = utils::format("{:.0f}%", std::clamp(ratio, 0.0, 1.0) * 100.0);
 		if (widgets.cache_fill != fill)
 		{
 			widgets.fill.style("width", fill);

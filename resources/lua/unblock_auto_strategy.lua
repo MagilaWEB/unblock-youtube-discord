@@ -1066,10 +1066,12 @@ end
 
 -- The helper is a pump and executor, not a judge: TCP asks it to open a
 -- fresh connection for the host through the current strategy (CHECK:<host>)
--- so new packets keep flowing without user traffic. Rate-limited per host
--- record: a retransmission train across many connections must not spawn a
--- probe storm, but a long throttled connection still needs a fresh probe
--- after every switch. UDP is never sent: the helper cannot check UDP.
+-- so new packets keep flowing without user traffic. Called only when the
+-- record actually switched strategy: the helper aborts an in-flight probe on
+-- CHECK, so pumping before the failure threshold would cancel the very probe
+-- Lua is waiting on (and with arg.fails muted after exhaustion it would loop
+-- forever). Rate-limited per host record so rapid switches do not spawn a
+-- probe storm. UDP is never sent: the helper cannot check UDP.
 function auto_request_check(host_name, hrec)
     if not host_name then
         return
@@ -1709,12 +1711,11 @@ function auto_strategy(ctx, desync)
             local seq = pos_get(desync, 's')
             if desync.outgoing and plen > 0 and is_retransmission(desync) and not crec.data_ok and not crec.handshake_ok
                 and seq > 0 and seq <= arg.maxseq then
-                auto_request_check(host_name, hrec)
-
                 if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
                     auto_reset_connection(desync, arg, name, host_or_ip, dport)
                     auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                     auto_do_switch(hrec, false, askey, "is_retransmission", host_or_ip, dport, true, crec)
+                    auto_request_check(host_name, hrec)
                 end
 
                 return auto_strategy_plan(desync, hrec, verdict, cn)
@@ -1726,12 +1727,11 @@ function auto_strategy(ctx, desync)
             -- a real response is normal, not a cut.
             if not desync.outgoing and bitand(desync.dis.tcp.th_flags, TH_RST) ~= 0 and seq >= 1 and seq <= 8192
                 and not crec.handshake_ok then
-                auto_request_check(host_name, hrec)
-
                 if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
                     auto_reset_connection(desync, arg, name, host_or_ip, dport)
                     auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                     auto_do_switch(hrec, false, askey, "RST", host_or_ip, dport, true, crec)
+                    auto_request_check(host_name, hrec)
                 end
 
                 return auto_strategy_plan(desync, hrec, verdict, cn)
@@ -1744,12 +1744,11 @@ function auto_strategy(ctx, desync)
                 if hdis and (hdis.code == 302 or hdis.code == 307) then
                     local idx_loc = array_field_search(hdis.headers, "header_low", "location")
                     if idx_loc and is_dpi_redirect(desync.track.hostname, hdis.headers[idx_loc].value) then
-                        auto_request_check(host_name, hrec)
-
                         if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
                             auto_reset_connection(desync, arg, name, host_or_ip, dport)
                             auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                             auto_do_switch(hrec, false, askey, "DPI_redirect", host_or_ip, dport, true, crec)
+                            auto_request_check(host_name, hrec)
                         end
 
                         return auto_strategy_plan(desync, hrec, verdict, cn)
@@ -1776,7 +1775,6 @@ function auto_strategy(ctx, desync)
                             "zapret:auto_strategy: THROTTLE " .. auto_strategy_label(is_udp, askey, cn) .. " " ..
                                 math.floor(rate) .. "B/s peak=" .. math.floor(crec.t_peak or 0) .. " alt=" ..
                                 math.floor(alt or 0) .. "->" .. host_or_ip .. ":" .. dport)
-                        auto_request_check(host_name, hrec)
 
                         -- A stream cut to a crawl is dead now, not one failure
                         -- to accumulate until the threshold: the counter is
@@ -1796,6 +1794,7 @@ function auto_strategy(ctx, desync)
                             auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                             auto_do_switch(hrec, false, askey, "THROTTLE", host_or_ip, dport,
                                 true, crec)
+                            auto_request_check(host_name, hrec)
                         end
 
                         return auto_strategy_plan(desync, hrec, verdict, cn)
@@ -2217,10 +2216,11 @@ timer_set("auto_rate_beat", "auto_rate_beat", 1000, false, {})
 -- score (auto_strategy_score) and an EWMA of the measured speed
 -- (auto_strategy_speed); this timer aggregates both by strategy NUMBER across
 -- the TCP plans of this engine and publishes them to unblock (9999) as
--- LATEST:zapret_ladder — "N=w,v;N=w,v;..." with w the weight and v the speed
--- in B/s. The UI renders the ladder from it (w= / v= columns). Purely
--- additive: no existing signal is touched and a missing beat just leaves the
--- UI showing "no data".
+-- LATEST:zapret_ladder - "N=w,v;N=w,v;..." with w the weight and v the speed
+-- in B/s. The UI renders the ladder from it (w= / v= columns). Negative
+-- weights are preserved: a failed strategy is ranked below zero, not unrated.
+-- Purely additive: no existing signal is touched and a missing beat just
+-- leaves the UI showing "no data".
 function auto_ladder_beat(name, data)
     local now = os.time()
     local agg = {}
@@ -2233,10 +2233,10 @@ function auto_ladder_beat(name, data)
                 local v = auto_strategy_speed_value(speed, n, now)
                 local rec = agg[n]
                 if not rec then
-                    rec = { w = 0, v = 0 }
+                    rec = { w = nil, v = 0 }
                     agg[n] = rec
                 end
-                if w > rec.w then
+                if rec.w == nil or w > rec.w then
                     rec.w = w
                 end
                 if v > rec.v then
@@ -2248,7 +2248,7 @@ function auto_ladder_beat(name, data)
 
     local parts = {}
     for n, rec in pairs(agg) do
-        parts[#parts + 1] = string.format("%d=%.2f,%.0f", n, rec.w, rec.v)
+        parts[#parts + 1] = string.format("%d=%.2f,%.0f", n, rec.w or 0, rec.v)
     end
 
     send_signal("LATEST", "zapret_ladder", table.concat(parts, ";"), 9999)

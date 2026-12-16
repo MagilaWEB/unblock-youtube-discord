@@ -225,6 +225,13 @@ TEST_CASE("parseStrategyLadder parses weight and speed", "[auto][ladder]")
 	CHECK(ladder.at("strategy_3").weight == Catch::Approx(2.0));
 	CHECK(ladder.at("strategy_3").speed == Catch::Approx(0.0));
 	CHECK(ladder.at("strategy_12").speed == Catch::Approx(102400.0));
+
+	// The score is signed: failed strategies go negative and their weight
+	// must survive the wire instead of collapsing into an unrated zero.
+	const auto signed_ladder = parseStrategyLadder("7=-1.25,0;3=0.00,1024");
+	REQUIRE(signed_ladder.size() == 2);
+	CHECK(signed_ladder.at("strategy_7").weight == Catch::Approx(-1.25));
+	CHECK(signed_ladder.at("strategy_3").weight == Catch::Approx(0.0));
 }
 
 TEST_CASE("parseStrategyLadder skips malformed entries", "[auto][ladder]")
