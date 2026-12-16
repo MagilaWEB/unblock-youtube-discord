@@ -121,6 +121,12 @@ namespace ui::dom
 		return coco::await(v->evaluate<std::string>("(__dom[{}] && __dom[{}].value) || ''", _h, _h)).value_or("");
 	}
 
+	void Element::bindStep(const Element& target, int delta) const
+	{
+		if (auto* v = view(); v && _h >= 0 && target._h >= 0)
+			v->execute("__dom_bind_step({}, {}, {})", _h, target._h, delta);
+	}
+
 	Element& Element::checked(bool state)
 	{
 		if (auto* v = view(); v && _h >= 0)

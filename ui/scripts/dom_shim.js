@@ -233,6 +233,22 @@ window.__dom_listen_kind_remove = function (h, kind) {
 	}
 };
 
+// Number-input stepper: clicking the button steps the target input through the
+// browser's stepUp()/stepDown() (respecting min/max/step), fires input so the
+// widget's inline validation sees the new value, and returns focus to the field.
+// Idempotent per button node: a re-executed wiring script must not double-step.
+window.__dom_bind_step = function (h_button, h_input, delta) {
+	let button = __dom[h_button], input = __dom[h_input];
+	if (!button || !input || button.__stepBound) return;
+	button.__stepBound = true;
+	button.addEventListener("click", () => {
+		if (delta > 0) input.stepUp(delta);
+		else input.stepDown(-delta);
+		input.dispatchEvent(new Event("input", { bubbles: true }));
+		input.focus();
+	});
+};
+
 // Generic hover pop-up (no widget logic): the pop-up follows the cursor
 // and is shown/hidden on mouseover/out. The activity class is owned by
 // the C++ widget (it owns the CSS); the shim never names one itself.

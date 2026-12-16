@@ -278,7 +278,29 @@ void Input::create(
 
 	_applyAttrs(type, options);
 
-	_root.append(_input);
+	if (isStrictNumberKind(type))
+	{
+		auto shell = ui::dom::create("div");
+		shell.addClass("field-number");
+		shell.append(_input);
+
+		auto steps = ui::dom::create("div");
+		steps.addClass("field-steps");
+
+		for (const int delta : { 1, -1 })
+		{
+			auto button = ui::dom::create("button");
+			button.addClass("field-step").addClass(delta > 0 ? "field-step-up" : "field-step-down");
+			button.setAttr("type", "button").setAttr("tabindex", "-1").setAttr("aria-hidden", "true");
+			button.bindStep(_input, delta);
+			steps.append(button);
+		}
+
+		shell.append(steps);
+		_root.append(shell);
+	}
+	else
+		_root.append(_input);
 
 	auto p_description = ui::dom::create("p");
 	p_description.addClass("info_description").text(description());

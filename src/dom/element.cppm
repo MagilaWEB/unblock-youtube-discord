@@ -123,6 +123,10 @@ export namespace ui::dom
 		Element&				  value(std::string_view val);
 		/// Live field value from the DOM. Blocking, background only.
 		[[nodiscard]] std::string valueStr() const;
+		/// Bind a click target that steps the numeric `target` field by `delta`
+		/// via the browser's stepUp()/stepDown(), re-fires input for inline
+		/// validation and returns focus to the field.
+		void					  bindStep(const Element& target, int delta) const;
 		Element&				  checked(bool state);
 		/// @note Blocking (evaluate), background only.
 		[[nodiscard]] bool		  isChecked() const;

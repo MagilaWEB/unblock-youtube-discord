@@ -572,6 +572,74 @@
 	color: var(--text-faint);
 }
 
+/* Number inputs: the native WebView2 spinner is a light square that breaks the
+   dark field. Input widget builds its own .field-steps overlay; hide the
+   browser control so only the themed chevrons remain. */
+.field[type="number"]::-webkit-inner-spin-button,
+.field[type="number"]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	appearance        : none;
+	margin            : 0;
+}
+
+.field-number {
+	position : relative;
+	display  : flex;
+	width    : 100%;
+	min-width: 0;
+}
+
+.field-number .field {
+	flex         : 1;
+	min-width    : 0;
+	padding-right: 36px;
+}
+
+.field-steps {
+	position      : absolute;
+	top           : 4px;
+	right         : 4px;
+	bottom        : 4px;
+	display       : flex;
+	flex-direction: column;
+	width         : 22px;
+}
+
+.field-step {
+	display      : grid;
+	place-items  : center;
+	flex         : 1;
+	padding      : 0;
+	border       : 0;
+	border-radius: 6px;
+	background   : transparent;
+	color        : var(--text-faint);
+	cursor       : pointer;
+	transition   : color 0.15s ease, background 0.15s ease;
+}
+
+.field-step::before {
+	content         : "";
+	width           : 9px;
+	height          : 6px;
+	background-color: currentColor;
+	-webkit-mask    : url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 5 5 1 9 5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+	mask            : url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 5 5 1 9 5' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.field-step-down::before {
+	transform: rotate(180deg);
+}
+
+.field-step:hover {
+	color     : var(--text);
+	background: rgba(120, 150, 255, 0.14);
+}
+
+.field-step:active {
+	background: rgba(120, 150, 255, 0.22);
+}
+
 .field.input_error_validator {
 	border-color: rgba(248, 113, 113, 0.6) !important;
 	background  : rgba(248, 113, 113, 0.12);
