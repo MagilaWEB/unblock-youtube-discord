@@ -20,10 +20,12 @@
 	align-items          : start;
 }
 
-/* The app window is small (<= ~690 logical px by default); keep the mock's
-   two-column layout as long as it physically fits, collapse only when it
-   really cannot. */
-@media (max-width: 760px) {
+/* Two columns only while the hero card still has a readable text column:
+   the right column never shrinks below 330px and the hero keeps its 156px
+   orb slot, so at ~800px window the text collapsed into a vertical strip.
+   Stack the work grid and the masonry below 1080px, much earlier than the
+   old 760px cutoff. */
+@media (max-width: 1080px) {
 	.grid.work {
 		grid-template-columns: 1fr;
 	}
@@ -50,7 +52,7 @@
 	grid-template-columns: 1fr;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1080px) {
 	.masonry {
 		grid-template-columns: 1fr;
 	}
@@ -113,6 +115,14 @@
 	grid-template-columns: 156px 1fr;
 	gap                  : 18px;
 	align-items          : center;
+}
+
+/* Below 620px even a full-width card is too narrow for orb + text side by
+   side: the orb goes on top and the text takes the full row. */
+@media (max-width: 620px) {
+	.hero {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* The Orb widget owns the .orb element; the anchor is a transparent slot so
