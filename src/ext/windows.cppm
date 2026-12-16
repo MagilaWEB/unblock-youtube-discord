@@ -67,21 +67,36 @@ export using ::SetConsoleOutputCP;
 export using ::SetConsoleTitleW;
 
 export using ::CallWindowProcW;
+export using ::ClientToScreen;
 export using ::DefWindowProcW;
+export using ::GetClientRect;
 export using ::GetCursorPos;
 export using ::GetDpiForWindow;
 export using ::GetSystemMenu;
 export using ::GetSystemMetrics;
+export using ::IsIconic;
 export using ::LoadImageW;
 export using ::RemovePropW;
 export using ::SendMessageW;
 export using ::SetClassLongPtrW;
 export using ::SetPropW;
+export using ::SetWindowDisplayAffinity;
 export using ::SetWindowLongPtrW;
 export using ::EnableMenuItem;
 export using ::GetUserDefaultLocaleName;
 export using ::MultiByteToWideChar;
 export using ::WideCharToMultiByte;
+
+// --- Screen capture (GDI) ----------------------------------------------------
+export using ::CreateCompatibleBitmap;
+export using ::CreateCompatibleDC;
+export using ::DeleteDC;
+export using ::DeleteObject;
+export using ::GetDC;
+export using ::GetDIBits;
+export using ::ReleaseDC;
+export using ::SelectObject;
+export using ::StretchBlt;
 
 // --- Clipboard and memory ----------------------------------------------------
 export using ::CloseClipboard;
@@ -171,6 +186,8 @@ export using ::LPBYTE;
 export using ::LPRECT;
 export using ::LONG_PTR;
 export using ::HANDLE;
+export using ::HBITMAP;
+export using ::HGDIOBJ;
 export using ::HGLOBAL;
 export using ::HWND;
 export using ::HDC;
@@ -187,8 +204,11 @@ export using ::ULONG;
 export using ::u_long;
 export using ::INT_PTR;
 export using ::WNDPROC;
+export using ::BITMAPINFO;
+export using ::BITMAPINFOHEADER;
 export using ::POINT;
 export using ::RECT;
+export using ::RTL_OSVERSIONINFOW;
 export using ::MONITORINFO;
 export using ::SID_IDENTIFIER_AUTHORITY;
 export using ::STARTUPINFOW;
@@ -431,6 +451,28 @@ export inline constexpr int SM_CYICON = 12;
 export inline constexpr int SM_CXSMICON = 49;
 #undef SM_CYSMICON
 export inline constexpr int SM_CYSMICON = 50;
+#undef SM_XVIRTUALSCREEN
+export inline constexpr int SM_XVIRTUALSCREEN = 76;
+#undef SM_YVIRTUALSCREEN
+export inline constexpr int SM_YVIRTUALSCREEN = 77;
+#undef SM_CXVIRTUALSCREEN
+export inline constexpr int SM_CXVIRTUALSCREEN = 78;
+#undef SM_CYVIRTUALSCREEN
+export inline constexpr int SM_CYVIRTUALSCREEN = 79;
+
+#undef WDA_NONE
+export inline constexpr DWORD WDA_NONE = 0;
+#undef WDA_EXCLUDEFROMCAPTURE
+export inline constexpr DWORD WDA_EXCLUDEFROMCAPTURE = 0x11;
+
+#undef SRCCOPY
+export inline constexpr DWORD SRCCOPY = 0x00'CC'00'20;
+#undef CAPTUREBLT
+export inline constexpr DWORD CAPTUREBLT = 0x40'00'00'00;
+#undef BI_RGB
+export inline constexpr LONG BI_RGB = 0;
+#undef DIB_RGB_COLORS
+export inline constexpr int DIB_RGB_COLORS = 0;
 
 #undef CREATE_NO_WINDOW
 export inline constexpr DWORD CREATE_NO_WINDOW = 0x08'00'00'00;

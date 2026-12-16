@@ -104,6 +104,8 @@ export namespace ui::dom
 		Element& style(std::string_view prop, int value);
 		Element& style(std::string_view prop, std::string_view value);
 		Element& removeStyle(std::string_view prop);
+		/// Force a style/layout flush (restarts CSS transitions after same-tick style changes).
+		Element& reflow();
 		/// Batch styles in one go ("left:0px;top:5px;display:block").
 		/// For positioning dimmers/panels instead of N style() calls.
 		/// @example dim.cssText("left:0px;top:0px;width:100%;display:block");

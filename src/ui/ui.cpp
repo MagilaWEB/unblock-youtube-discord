@@ -194,6 +194,7 @@ void Ui::_buildUi()
 		return;
 
 	ui::dom::bind(view);
+	_bindAmbientLayers();
 
 	// Page title shown in Task Manager for the WebView2 process: "Unblock <version>".
 	view->execute("document.title = {}", jsQuote("Unblock"));
@@ -481,6 +482,48 @@ void Ui::update()
 	_updateAppProgressWindowInfo();
 	_updateChangelog();
 	_ui_background_tasks->update();
+}
+
+void Ui::setAmbientBackground(std::string css)
+{
+	if (css.empty())
+		return;
+
+	if (!_ambient_ready)
+	{
+		_ambient_pending = std::move(css);
+		return;
+	}
+
+	_applyAmbientBackground(css);
+}
+
+void Ui::_bindAmbientLayers()
+{
+	if (_ambient_ready)
+		return;
+
+	for (size_t i = 0; i < _ambient_layers.size(); ++i)
+		_ambient_layers[i] = ui::dom::querySelector(std::format("#ambient_{}", i));
+
+	_ambient_ready = true;
+	if (auto css = std::move(_ambient_pending); !css.empty())
+		_applyAmbientBackground(css);
+}
+
+void Ui::_applyAmbientBackground(std::string_view css)
+{
+	auto& layer	  = _ambient_layers[_ambient_next];
+	_ambient_next = (_ambient_next + 1) % _ambient_layers.size();
+
+	const auto z_index = std::to_string(++_ambient_z);
+	layer.style("transition", "none")
+		.style("opacity", "0")
+		.style("z-index", z_index)
+		.style("background", css)
+		.reflow()
+		.style("transition", "")
+		.style("opacity", "1");
 }
 
 void Ui::_about()

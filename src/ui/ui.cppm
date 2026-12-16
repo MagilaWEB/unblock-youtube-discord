@@ -786,6 +786,14 @@ export class Ui final : public utils::DefaultInit,
 	std::unique_ptr<UiUnblock>		   _ui_unblock;
 	std::unique_ptr<UiBackgroundTasks> _ui_background_tasks;
 
+	// Ambient backdrop layers (#ambient_0..2) cycled by C++ via CSS crossfade.
+	static constexpr size_t						   c_ambient_layers = 3;
+	std::array<ui::dom::Element, c_ambient_layers> _ambient_layers;
+	size_t										   _ambient_next{ 0 };
+	int											   _ambient_z{ 0 };
+	bool										   _ambient_ready{ false };
+	std::string									   _ambient_pending;
+
 	// Topbar status pills (Zapret / DNS / Telegram), driven from live state.
 	Ptr<StatusPills> _status_pills{ "_status_pills" };
 
@@ -838,6 +846,9 @@ public:
 
 	void update();
 
+	/** Applies a new ambient background gradient palette (three-layer CSS crossfade). */
+	void setAmbientBackground(std::string css);
+
 	const std::shared_ptr<File>& userConfig();
 	bool						 hasCyrillicOrSpaceInBinaryPath() const { return _engine->hasCyrillicOrSpaceInBinaryPath(); }
 
@@ -887,6 +898,9 @@ private:
 	void _updateStatusPills();
 	void _initMode();
 	void _about();
+
+	void _bindAmbientLayers();
+	void _applyAmbientBackground(std::string_view css);
 
 	// "Что здесь нового" card: cached GitHub releases + background refresh.
 	void				  _initChangelog();

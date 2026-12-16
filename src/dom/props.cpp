@@ -53,6 +53,14 @@ namespace ui::dom
 		return *this;
 	}
 
+	Element& Element::reflow()
+	{
+		if (auto* v = view(); v && _h >= 0)
+			v->execute("void __dom[{}].offsetWidth", _h);
+
+		return *this;
+	}
+
 	Element& Element::cssText(std::string_view css)
 	{
 		if (auto* v = view(); v && _h >= 0)

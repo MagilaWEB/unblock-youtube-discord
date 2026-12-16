@@ -64,6 +64,7 @@ add_executable(${NAME} ${src_cpp} engine.rc)
 target_sources(${NAME}
   PUBLIC
     FILE_SET CXX_MODULES FILES
+      ambient.cppm
       engine.cppm
       window_geometry.cppm
 )

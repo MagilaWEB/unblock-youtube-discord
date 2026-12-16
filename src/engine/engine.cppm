@@ -2,6 +2,7 @@ export module engine;
 
 import ext.windows;
 import core.file_system;
+import engine.ambient;
 import engine.api;
 import engine.window_geometry;
 import ext.coco;
@@ -31,6 +32,10 @@ export class Engine final : public IEngineAPI
 	// UI update ticker: posts update() to the main thread where JS and WebView2 live.
 	std::jthread	  _update_ticker;
 	std::atomic<bool> _update_ticker_run{ false };
+
+	// Ambient backdrop sampler: captures a low-resolution frame behind the
+	// window twice a second; the UI ticker applies the latest palette.
+	AmbientSampler _ambient;
 
 	// Debounced WINDOW geometry persistence (see markWindowGeometryDirty).
 	std::atomic<bool>						   _geom_dirty{ false };

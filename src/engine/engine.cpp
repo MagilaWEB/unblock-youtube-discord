@@ -10,6 +10,7 @@ import core.debug;
 import core.file_system;
 import core.localization;
 import core.types;
+import engine.ambient;
 import engine.version;
 import engine.window_geometry;
 import ext.coco;
@@ -263,6 +264,7 @@ coco::stray Engine::_start(saucer::application* app)
 	_reapplyWindowGeometry();
 
 	_startUpdateTicker(app);
+	_ambient.start(hwnd);
 
 	co_await app->finish();
 }
@@ -691,7 +693,12 @@ void Engine::_startUpdateTicker(saucer::application* app)
 						// No DOM sync for a minimized window: WebView2 has no
 						// visible surface and every execute() is wasted work.
 						if (_ui && !(_window && _window->minimized()))
+						{
+							if (auto css = _ambient.takePending(); !css.empty())
+								_ui->setAmbientBackground(std::move(css));
+
 							_ui->update();
+						}
 					}
 				);
 			}
@@ -712,6 +719,7 @@ void Engine::_stopUpdateTicker()
 
 void Engine::_finish()
 {
+	_ambient.stop();
 	_stopUpdateTicker();
 	// No saucer calls below this point: the message loop is dead and our
 	// hook is uninstalled first, so teardown follows the pristine path.
