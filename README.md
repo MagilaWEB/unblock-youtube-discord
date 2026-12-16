@@ -10,7 +10,22 @@
 
 📖 Подробные гайды, разборы движков и внутренности — в [вики проекта](https://github.com/MagilaWEB/unblock-youtube-discord/wiki).
 
+## 📸 Скриншоты
+
+| DNS-прокси | Прокси для Telegram |
+|:---:|:---:|
+| <img src="docs/screenshots/dns-proxy.jpg" width="420" alt="DNS-прокси"> | <img src="docs/screenshots/telegram-proxy.jpg" width="420" alt="Прокси для Telegram"> |
+
+| Обучение | Тур: выбор движка обхода |
+|:---:|:---:|
+| <img src="docs/screenshots/tour.jpg" width="420" alt="Обучение"> | <img src="docs/screenshots/tour-engine.jpg" width="420" alt="Тур: выбор движка обхода"> |
+
+| О программе |
+|:---:|
+| <img src="docs/screenshots/about.jpg" width="420" alt="О программе"> |
+
 ## 📋 Содержание
+- [📸 Скриншоты](#-скриншоты)
 - [✨ Возможности](#-возможности)
 - [📥 Установка](#-установка)
 - [⚡ Поддерживаемые сервисы](#-поддерживаемые-сервисы)
@@ -27,7 +42,7 @@
 |----------------|--------------|---------------|
 | **DPI-блокировки** | Фрагментация и маскировка пакетов | Высокая |
 | **DNS-фильтрация** | Локальный DNS-прокси (DoH/DoT) в обход провайдерского резолвера | Полная |
-| **Региональные ограничения** | Обход через DNS-прокси: [GeoHide DNS](https://dns.geohide.ru:8443) и другие DoH/DoT-резолверы | Средняя |
+| **Региональные ограничения** | Обход через DNS-прокси: основной [Zapret DNS](https://dns.zapret.moe/), запасной [GeoHide DNS](https://dns.geohide.ru:8443) | Средняя |
 
 ### 🎯 Ключевые особенности
 - **Умный UI**: Нативный интерфейс на базе WebView2 ([saucer](https://github.com/saucer/saucer)) с интуитивным управлением
@@ -181,7 +196,8 @@ Unblock использует движок **zapret2**, но с **модифиц�
 Проект стал возможным благодаря:
 - **[bol-van](https://github.com/bol-van)** – разработка zapret/zapret2. Если бы не его работа, этого проекта, возможно, не существовало бы.
 - **[Flowseal](https://github.com/Flowseal)** – разработка TgWsProxy и набор стратегий zapret-discord-youtube
-- **[GeoHide DNS](https://dns.geohide.ru:8443)** – резолвер по умолчанию в DNS-прокси (DoH/DoT)
+- **[GeoHide DNS](https://dns.geohide.ru:8443)** – запасной резолвер DNS-прокси
+- **[Zapret DNS](https://dns.zapret.moe/)** – основной DoH-резолвер DNS-прокси
 
 ## 📄 Лицензия
 
