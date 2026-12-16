@@ -541,6 +541,7 @@
 }
 
 .fld > .fk small {
+	margin-left: 4px;
 	color      : var(--text-faint);
 	font-weight: 400;
 }
