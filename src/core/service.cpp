@@ -362,7 +362,7 @@ void Service::create()
 	}
 }
 
-void Service::start()
+void Service::start(std::function<bool()> is_paused)
 {
 	CRITICAL_SECTION_RAII(_lock);
 
@@ -463,10 +463,21 @@ void Service::start()
 	update();
 
 	bool unexpected_stop = false;
+	bool paused_by_vpn	 = false;
 	bool timed_out		 = false;
 	switch (_waitStarted())
 	{
 	case StartOutcome::Stopped:
+		// A VPN pause stops the engine by design, sometimes while the service is
+		// still start-pending: that is not a failed start. The stop is clean
+		// (exit code 0) and the helper has already published the pause signal;
+		// finish the progress as done so the UI lands on the paused state.
+		if (is_paused && is_paused() && _config.sc_status.dwWin32ExitCode == 0 && _config.sc_status.dwServiceSpecificExitCode == 0)
+		{
+			paused_by_vpn = true;
+			break;
+		}
+
 		// The process died or was stopped before it reported running. That is
 		// not a timeout and must not be reported as a status change: the SCM
 		// exit codes recorded in the snapshot are the actual evidence.
@@ -489,6 +500,13 @@ void Service::start()
 
 	if (unexpected_stop)
 		return;
+
+	if (paused_by_vpn)
+	{
+		clearLastFailure();
+		_report(ServiceProgress::Stage::Done);
+		return;
+	}
 
 	if (_config.sc_status.dwCurrentState == SERVICE_RUNNING)
 	{

@@ -84,7 +84,7 @@ bool Zapret2Engine::automaticallyStrategy()
 	return true;
 }
 
-void Zapret2Engine::start()
+void Zapret2Engine::start(std::function<bool()> is_paused)
 {
 	auto& list = _strategies.getStrategy();
 
@@ -104,7 +104,7 @@ void Zapret2Engine::start()
 
 	_service.setArgs(std::move(args));
 	_service.create();
-	_service.start();
+	_service.start(std::move(is_paused));
 }
 
 void Zapret2Engine::stop()

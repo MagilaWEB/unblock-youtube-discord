@@ -620,7 +620,7 @@ void Unblock::startService(Technology technology)
 	// so stopService/removeService can put the system back.
 	_tcpTimestampSync(technology);
 
-	eng.start();
+	eng.start([this] { return vpnPaused(); });
 
 	// Uptime metric: the bypass is up from here.
 	_zapret_started = std::chrono::steady_clock::now();

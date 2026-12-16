@@ -131,7 +131,7 @@ public:
 	void setProgressCallback(ProgressCallback callback);
 
 	void create();
-	void start();
+	void start(std::function<bool()> is_paused = {});
 	void stop();
 	void remove();
 

@@ -40,7 +40,7 @@ public:
 	std::vector<std::string>		listVersionStrategy() override;
 	bool							automaticallyStrategy() override;
 
-	void start() override;
+	void start(std::function<bool()> is_paused = {}) override;
 	void stop() override;
 	void remove() override;
 	bool isRun() override;

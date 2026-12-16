@@ -130,7 +130,7 @@ std::string Zapret1Engine::fakeBinKey() const
 	return _strategies.getKeyFakeBin();
 }
 
-void Zapret1Engine::start()
+void Zapret1Engine::start(std::function<bool()> is_paused)
 {
 	auto& list = _strategies.getStrategy();
 
@@ -150,7 +150,7 @@ void Zapret1Engine::start()
 
 	_service.setArgs(std::move(args));
 	_service.create();
-	_service.start();
+	_service.start(std::move(is_paused));
 }
 
 void Zapret1Engine::stop()

@@ -64,8 +64,8 @@ public:
 
 	// Builds the launch arguments from the current strategy and (re)creates
 	// + starts the underlying service. Never starts the other technology.
-	virtual void start()  = 0;
-	virtual void stop()	  = 0;
+	virtual void start(std::function<bool()> is_paused = {}) = 0;
+	virtual void stop()									   = 0;
 	virtual void remove() = 0;
 	virtual bool isRun()  = 0;
 
