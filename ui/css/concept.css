@@ -460,6 +460,81 @@
 	display: grid;
 }
 
+/* Hover readout: a cursor line over the plot plus a compact tooltip with
+   the nearest recorded sample's age, download and upload. */
+.spark-hover-line {
+	position      : absolute;
+	top           : 0;
+	bottom        : 0;
+	width         : 1px;
+	background    : rgba(160, 180, 220, 0.28);
+	pointer-events: none;
+	opacity       : 0;
+	transition    : opacity 0.1s;
+	z-index       : 2;
+}
+
+.spark-hover-line.active {
+	opacity: 1;
+}
+
+.spark-tip {
+	position      : absolute;
+	z-index       : 3;
+	display       : flex;
+	flex-direction: column;
+	gap           : 3px;
+	padding       : 6px 8px;
+	border        : 1px solid var(--stroke);
+	border-radius : 8px;
+	background    : rgba(9, 12, 22, 0.94);
+	box-shadow    : 0 8px 20px rgba(0, 0, 0, 0.35);
+	color         : var(--text-dim);
+	font          : 600 10px/1.2 var(--mono);
+	white-space   : nowrap;
+	pointer-events: none;
+	opacity       : 0;
+	visibility    : hidden;
+	transform     : translate(10px, -50%);
+	transition    : opacity 0.1s ease;
+}
+
+.spark-tip.active {
+	opacity   : 1;
+	visibility: visible;
+}
+
+.spark-tip.right {
+	transform: translate(calc(-100% - 10px), -50%);
+}
+
+.spark-tip-time {
+	color         : var(--text-faint);
+	font-size     : 9px;
+	letter-spacing: 0.04em;
+}
+
+.spark-tip-row {
+	display    : flex;
+	align-items: center;
+	gap        : 6px;
+}
+
+.spark-tip-row b {
+	color      : var(--text);
+	font-weight: 700;
+}
+
+.spark-tip-dot {
+	width        : 6px;
+	height       : 6px;
+	border-radius: 50%;
+	flex         : none;
+}
+
+.spark-tip-dot.down { background: #4f7dff; }
+.spark-tip-dot.up   { background: #a78bfa; }
+
 /* ---------- metric row ---------- */
 
 .metric-row {

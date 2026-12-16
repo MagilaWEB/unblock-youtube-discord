@@ -106,6 +106,67 @@ void Spark::create(std::string_view selector)
 	x_axis.append(x_now);
 	plot.append(x_axis);
 
+	// Hover readout: a cursor line and a compact tooltip with the nearest
+	// recorded sample. Both stay hidden until the pointer moves over the plot.
+	_hover_line = ui::dom::create("div");
+	_hover_line.addClass("spark-hover-line");
+	plot.append(_hover_line);
+
+	_hover_tip = ui::dom::create("div");
+	_hover_tip.addClass("spark-tip");
+	_hover_time = ui::dom::create("span");
+	_hover_time.addClass("spark-tip-time");
+	_hover_tip.append(_hover_time);
+
+	const auto tip_row = [this](bool up) -> ui::dom::Element
+	{
+		auto row = ui::dom::create("div");
+		row.addClass("spark-tip-row");
+
+		auto dot = ui::dom::create("i");
+		dot.addClass("spark-tip-dot").addClass(up ? "up" : "down");
+		row.append(dot);
+
+		auto label = ui::dom::create("span");
+		label.text(up ? Localization::Str{ "str_spark_up" }() : Localization::Str{ "str_spark_down" }());
+		row.append(label);
+
+		auto value = ui::dom::create("b");
+		value.text("0.0");
+		row.append(value);
+
+		auto unit = ui::dom::create("span");
+		unit.text(" " + Localization::Str{ "str_spark_unit" }());
+		row.append(unit);
+
+		_hover_tip.append(row);
+		return value;
+	};
+	_hover_down = tip_row(false);
+	_hover_up	= tip_row(true);
+	plot.append(_hover_tip);
+
+	plot.on(
+		ui::dom::Event::MouseMove,
+		[this](std::string, js::Value value) -> bool
+		{
+			_onHoverMove(value.toString());
+			return false;
+		},
+		_name,
+		{ .persist = true }
+	);
+	plot.on(
+		ui::dom::Event::MouseLeave,
+		[this](std::string, js::Value) -> bool
+		{
+			_hideHover();
+			return false;
+		},
+		_name,
+		{ .persist = true }
+	);
+
 	// Honest empty state: shown until a real sample arrives, so the chart is
 	// never a bare rectangle.
 	_empty = ui::dom::create("span");
@@ -208,6 +269,120 @@ void Spark::setPing(double ms)
 	_ping_value.text(ms < 0.0 ? std::string{ "—" } : utils::format("{:.0f}", ms));
 }
 
+void Spark::_hideHover()
+{
+	if (!_hover_active)
+		return;
+
+	_hover_active = false;
+	if (_hover_line.valid())
+		_hover_line.removeClass("active");
+	if (_hover_tip.valid())
+		_hover_tip.removeClass("active");
+}
+
+void Spark::_onHoverMove(std::string_view detail)
+{
+	if (!_has_data || _history.empty() || !_hover_tip.valid())
+	{
+		_hideHover();
+		return;
+	}
+
+	std::array<double, 2> coords{};
+	size_t				  count = 0;
+	for (auto token_range : detail | std::views::split(','))
+	{
+		if (count >= coords.size())
+		{
+			_hideHover();
+			return;
+		}
+
+		const std::string_view token{ std::ranges::data(token_range), std::ranges::size(token_range) };
+		const auto [ptr, ec] = std::from_chars(token.data(), token.data() + token.size(), coords[count]);
+		if (ec != std::errc{} || ptr != token.data() + token.size())
+		{
+			_hideHover();
+			return;
+		}
+		++count;
+	}
+	if (count != coords.size())
+	{
+		_hideHover();
+		return;
+	}
+
+	_hover_x	  = std::clamp(coords[0], 0.0, 1.0);
+	_hover_y	  = std::clamp(coords[1], 0.0, 1.0);
+	_hover_active = true;
+	_updateHover();
+}
+
+void Spark::_updateHover()
+{
+	if (!_hover_active || !_has_data || _history.empty() || !_hover_tip.valid())
+	{
+		_hideHover();
+		return;
+	}
+
+	const auto	 now	  = std::chrono::steady_clock::now();
+	const double window	  = static_cast<double>(c_window.count());
+	const auto	 sample_x = [&now, window](const Sample& sample)
+	{
+		const double age = std::chrono::duration<double>(now - sample.time).count();
+		return 1.0 - std::min(1.0, age / window);
+	};
+
+	// The drawn history starts at its oldest sample: the area to the left of
+	// it is empty, so hovering there hides the readout instead of inventing
+	// values.
+	const Sample& oldest   = _history.front();
+	const double  oldest_x = sample_x(oldest);
+	if (_hover_x < oldest_x)
+	{
+		_hideHover();
+		return;
+	}
+
+	const Sample* nearest	   = &oldest;
+	double		  nearest_dist = std::abs(_hover_x - oldest_x);
+	for (const auto& sample : _history | std::views::drop(1))
+	{
+		const double dist = std::abs(_hover_x - sample_x(sample));
+		if (dist < nearest_dist)
+		{
+			nearest		 = &sample;
+			nearest_dist = dist;
+		}
+	}
+
+	const double age	 = std::chrono::duration<double>(now - nearest->time).count();
+	const s64	 seconds = static_cast<s64>(std::lround(age));
+	if (_hover_time.valid())
+		_hover_time.text(
+			seconds <= 0 ? Localization::Str{ "str_spark_now" }() : utils::format(Localization::Str{ "str_spark_seconds_ago" }(), seconds)
+		);
+
+	if (_hover_down.valid())
+		_hover_down.text(utils::format("{:.1f}", nearest->down));
+	if (_hover_up.valid())
+		_hover_up.text(utils::format("{:.1f}", nearest->up));
+
+	const std::string left = utils::format("{:.2f}%", _hover_x * 100.0);
+	_hover_line.style("left", left).addClass("active");
+
+	const double tip_y = std::clamp(_hover_y, 0.10, 0.90);
+	_hover_tip.style("left", left).style("top", utils::format("{:.2f}%", tip_y * 100.0));
+	if (_hover_x > 0.5)
+		_hover_tip.addClass("right");
+	else
+		_hover_tip.removeClass("right");
+	_hover_tip.addClass("active");
+}
+
 double Spark::_niceMax(double value)
 {
 	if (value <= 1.0)
@@ -266,7 +441,10 @@ std::string Spark::_seriesPath(bool up) const
 void Spark::_render()
 {
 	if (_history.empty())
+	{
+		_hideHover();
 		return;
+	}
 
 	// Ceiling: the maximum of the visible history. No decay of its own - a
 	// burst stays on the same scale while it is inside the window, and the
@@ -340,4 +518,7 @@ void Spark::_render()
 		_up_value.html("");
 		_up_value.text(utils::format("{:.1f}", _history.back().up));
 	}
+
+	if (_hover_active)
+		_updateHover();
 }

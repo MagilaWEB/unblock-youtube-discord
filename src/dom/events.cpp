@@ -15,7 +15,8 @@ namespace ui::dom
 		// against WebView2 script replay). Reply protocol:
 		// exposed[tag](tag, detail), detail depends on kind
 		// (click/focus/blur/mouseenter/mouseleave — "", change — "true"/"false",
-		// enter/input — field value). All details cross the bridge as strings
+		// enter/input — field value, mousemove — "x,y" normalized 0..1 cursor
+		// coordinates relative to the listener node). All details cross the bridge as strings
 		// (see the shim: String(...), never bare toString()). Non-persist listeners self-remove when
 		// C++ returns true; persist ones hang forever. Re-exposing the same
 		// cppName replaces the C++ lambda (saucer keeps first only, so
@@ -85,6 +86,9 @@ namespace ui::dom
 			break;
 		case Event::MouseLeave:
 			ui::dom::listenKind(_h, "mouseleave", func, tag, true);
+			break;
+		case Event::MouseMove:
+			ui::dom::listenKind(_h, "mousemove", func, tag, opts.persist);
 			break;
 		}
 	}

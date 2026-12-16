@@ -12,7 +12,9 @@ import ui.widget_base_element;
 // how often the caller pushes (a second beat, a burst of ticks, a duplicate
 // read). Drawn as the mockup does it - blue download line with a gradient area
 // under it, dashed violet upload line, Mbps y-axis and a "seconds ago" x-axis -
-// as an SVG path built in C++ (no JS, no canvas, no drawing loop).
+// as an SVG path built in C++ (no JS, no canvas, no drawing loop). Hovering
+// the plot shows a cursor line and a compact tooltip with the download/upload
+// of the nearest recorded sample and how many seconds ago it was taken.
 export class Spark final : public BaseElement
 {
 public:
@@ -44,11 +46,23 @@ private:
 	ui::dom::Element _down_dot;
 	ui::dom::Element _up_dot;
 
+	ui::dom::Element _hover_line;
+	ui::dom::Element _hover_tip;
+	ui::dom::Element _hover_time;
+	ui::dom::Element _hover_down;
+	ui::dom::Element _hover_up;
+
 	std::deque<Sample> _history;
 	double			   _max{ 1.0 };
 	bool			   _has_data{ false };
+	bool			   _hover_active{ false };
+	double			   _hover_x{ 0.0 };
+	double			   _hover_y{ 0.0 };
 
 	void						_render();
+	void						_onHoverMove(std::string_view detail);
+	void						_hideHover();
+	void						_updateHover();
 	[[nodiscard]] std::string	_seriesPath(bool up) const;
 	[[nodiscard]] static double _niceMax(double value);
 

@@ -57,6 +57,9 @@ export namespace ui::dom
 		Blur,
 		MouseEnter,
 		MouseLeave,
+		/// Pointer moved inside the element; detail is "x,y" with normalized
+		/// cursor coordinates (0..1) relative to the element box.
+		MouseMove,
 	};
 
 	/// Subscription options: persist — never detach after firing
@@ -155,9 +158,11 @@ export namespace ui::dom
 		///   non-persist listener, @param tag string that JS returns as the
 		///   first argument (widget name or "action[:payload]" for internal
 		///   state machines like SelectList).
-		/// Reply protocol (tag, detail): Click/Focus/Blur/Hover — detail "",
-		/// Change — "true"/"false" (string), Submit — field value (string).
-		/// Non-persist Click/Change detach when C++ returns true;
+		/// Reply protocol (tag, detail): Click/Focus/Blur/MouseEnter/MouseLeave —
+		/// detail "", Change — "true"/"false" (string), Submit/Input — field
+		/// value (string), MouseMove — "x,y" normalized cursor coordinates
+		/// (0..1) relative to the element box.
+		/// Non-persist Click/Change/MouseMove detach when C++ returns true;
 		/// persist listeners and other kinds hang forever.
 		/// @example btn.on(Event::Click, function, name);
 		/// @example label.on(Event::Click, ui, "open", { .persist = true });

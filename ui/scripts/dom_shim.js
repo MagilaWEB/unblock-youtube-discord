@@ -124,13 +124,14 @@ window.__dom_hide = function (h, epoch) {
 // --- Event wiring (DOM listen -> exposed C++ function) ----------
 
 // Generic kind listener (no widget logic): kind is click/change/enter
-// (Enter key)/focus/blur/mouseenter/mouseleave. Re-register semantics:
+// (Enter key)/focus/blur/mouseenter/mouseleave/mousemove. Re-register semantics:
 // wiring the same node+kind twice replaces the previous handler instead of
 // stacking duplicates, so a re-executed wiring script (WebView2 replay, see
 // __dom_appendOnce) can never drive the C++ backend twice for one event.
 // Protocol: exposed[cppName](tag, detail) where detail depends on kind
 // (click/focus/blur/mouseenter/mouseleave -> "", change -> "true"/"false",
-// enter -> field value on Enter key). Everything crosses the bridge as a
+// enter -> field value on Enter key, mousemove -> "x,y" normalized 0..1 cursor
+// coordinates relative to the listener node). Everything crosses the bridge as a
 // string (use String(...), never bare toString() — that one ignores its
 // argument and returns "[object Window]"). C++ builds cppName deterministically
 // as "CPP_" + kind + "_" + handle + "_" + tag (the handle keeps subscriptions
@@ -151,7 +152,8 @@ window.__dom_listen_kind = function (h, cppName, tag, kind, persist) {
 		focus: "focus",
 		blur: "blur",
 		mouseenter: "mouseenter",
-		mouseleave: "mouseleave"
+		mouseleave: "mouseleave",
+		mousemove: "mousemove"
 	};
 	const eventName = eventMap[kind];
 	if (!eventName) return;
@@ -202,6 +204,18 @@ window.__dom_listen_kind = function (h, cppName, tag, kind, persist) {
 				}
 			}
 		};
+	} else if (kind === "mousemove") {
+		handler = async (ev) => {
+			const rect = el.getBoundingClientRect();
+			const x = rect.width > 0 ? Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width)) : 0;
+			const y = rect.height > 0 ? Math.min(1, Math.max(0, (ev.clientY - rect.top) / rect.height)) : 0;
+			if (await window.saucer.exposed[cppName](tag, x.toFixed(4) + "," + y.toFixed(4))) {
+				if (!persist) {
+					el.removeEventListener(eventName, handler);
+					delete el[handlerKey];
+				}
+			}
+		};
 	} else { // focus, blur, mouseenter, mouseleave – all pass empty string
 		handler = async () => {
 			if (await window.saucer.exposed[cppName](tag, "")) {
@@ -232,7 +246,8 @@ window.__dom_listen_kind_remove = function (h, kind) {
 		focus: "focus",
 		blur: "blur",
 		mouseenter: "mouseenter",
-		mouseleave: "mouseleave"
+		mouseleave: "mouseleave",
+		mousemove: "mousemove"
 	};
 	const eventName = eventMap[kind];
 	if (!eventName) return;
