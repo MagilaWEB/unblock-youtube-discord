@@ -220,11 +220,11 @@ Unblock cannot function without network access.
 str_zapret_service_title=Service
 
 // Helper runtime settings ([HELPER])
-str_helper_pool_description=How many hosts zapret-helper checks in parallel (1..64, default 20).
+str_helper_pool_description=How many hosts zapret-helper checks in parallel (1..64, default 10).
 Each worker does a plain GET: the body is read and discarded, a host counts as working only if traffic actually flows. The pool resizes live, no service restart.
 Few threads (1..5) — the queue drains slowly, verdicts lag and auto_strategy rotates longer.
-Many (40+) — spikes network and CPU load; on a weak link checks start hitting timeouts.
-10..30 is enough for most. Stored in [HELPER], survives reboots.
+Many threads (40+) are less about CPU and more about a flood of requests to the ISP: it may treat them as a DDoS attack and cut your internet for a couple of minutes.
+A bigger pool adapts faster but raises the risk of temporarily losing connectivity. Values above 10 are not recommended. Stored in [HELPER], survives reboots.
 str_helper_recheck_min_description=How often the helper rechecks ALL known hosts, in minutes (5..180, default 30).
 Plain integers only, no suffixes. On expiry every host is requeued at once.
 Frequent (5..10) — fresh verdicts, but constant background traffic and load.
