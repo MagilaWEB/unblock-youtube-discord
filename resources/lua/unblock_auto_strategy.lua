@@ -72,7 +72,12 @@
 --      Confirmations are rated at most once per c_confirm_cooldown per
 --      host+strategy pair; a streaming connection is confirmed by three good
 --      windows in a row; THROTTLE penalizes the strategy more and clears its
---      speed and last_good.
+--      speed and last_good. The throttle penalty always sinks a positive
+--      score below zero, so fresh streaming hosts rank the next untried
+--      strategy above a path that just collapsed. For a streaming QUIC flow
+--      the switch also sends an ICMP port-unreachable from the server, the
+--      only way to make the player drop the pinned throttled connection and
+--      reconnect on the new strategy without waiting for the QUIC idle timer.
 --      A working strategy is not final: for streaming hosts a fresh measured
 --      speed of an available (not tried) strategy above 1.3x the current one
 --      moves the record to it (auto_upgrade_strategy), at most once per
@@ -102,8 +107,10 @@
 --      caught by silence: if the client sends and the server is silent for
 --      udp_silence seconds, that is a failure (a backed-off QUIC client never
 --      reaches udp_out packets, and a pause in the flow is not punished: the
---      client has to talk). Long-lived flows (Discord voice, WireGuard)
---      switch strategies without reconnecting. A voice plan is marked
+--      client has to talk). Long-lived non-streaming flows (Discord voice,
+--      WireGuard) switch strategies without reconnecting; a throttled
+--      streaming QUIC flow is detached and gets an ICMP port-unreachable so
+--      the player reconnects on the switched strategy. A voice plan is marked
 --      udp_voice=1: in a quiet channel the server is silent until someone
 --      speaks, so after the first reply the packet counter no longer judges
 --      voice - otherwise a working strategy would fail for every gap without
@@ -747,9 +754,10 @@ function auto_do_switch(rec, is_udp, askey, reason, peer, dport, send_exhausted,
     local throttle = (reason == "THROTTLE" or reason == "THROTTLE-UDP")
     if throttle and n and n ~= 0 then
         -- A throttled strategy is bad until proven otherwise: a strong score
-        -- penalty plus dropping its stale speed and last-good mark keeps it
-        -- out of both the best-strategy and the upgrade choices.
-        auto_strategy_penalty(is_udp, askey, n, now, c_throttle_penalty)
+        -- penalty that always ends below zero plus dropping its stale speed
+        -- and last-good mark keeps it out of both the best-strategy and the
+        -- upgrade choices, and makes fresh streaming records start elsewhere.
+        auto_strategy_throttle_penalty(is_udp, askey, n, now)
         auto_strategy_speed_clear(is_udp, askey, n)
         auto_strategy_last_good_clear(is_udp, askey, n)
         if rec.last_rate then
@@ -1015,6 +1023,24 @@ function auto_strategy_penalty(is_udp, askey, n, now, amount)
     scores[n] = { s = s, t = now }
 end
 
+-- A throttled strategy must lose to every untried strategy for fresh hosts,
+-- even when a long success streak lifted its score above the fixed penalty.
+-- Subtracting the current positive score + 1 leaves it at -1 (or deeper for
+-- repeated collapses); a non-positive score keeps the ordinary penalty.
+function auto_strategy_throttle_penalty(is_udp, askey, n, now)
+    if not n or n == 0 then
+        return
+    end
+    now = now or os.time()
+
+    local current = auto_score_value(auto_strategy_score(is_udp, askey)[n], now)
+    local amount = c_throttle_penalty
+    if current > 0 then
+        amount = current + 1
+    end
+    auto_strategy_penalty(is_udp, askey, n, now, amount)
+end
+
 function auto_strategy_speed_clear(is_udp, askey, n)
     if n and n ~= 0 then
         auto_strategy_speed(is_udp, askey)[n] = nil
@@ -1134,6 +1160,99 @@ function auto_reset_connection(desync, arg, name, peer, dport, force)
     rawsend_dissect(dis, {
         ifout = desync.arg.ifout or desync.ifout
     })
+end
+
+-- Spoofed ICMP port-unreachable from the server. UDP has no RST, so this is
+-- the kernel-visible signal that aborts the client's connected UDP socket:
+-- the player closes the pinned throttled QUIC connection and opens a fresh
+-- one on the strategy the host record already switched to. The quoted packet
+-- is always oriented client -> server, in both IPv4 and IPv6.
+function auto_reset_udp_connection(desync, host_or_ip, dport)
+    local dis = desync and desync.dis
+    local udp = dis and dis.udp
+    if not udp or (not dis.ip and not dis.ip6) then
+        return false
+    end
+
+    local outgoing = not not desync.outgoing
+    local quote_payload = string.sub(dis.payload or "", 1, 8)
+    local packet
+
+    if dis.ip then
+        local ip = dis.ip
+        local client = outgoing and ip.ip_src or ip.ip_dst
+        local server = outgoing and ip.ip_dst or ip.ip_src
+        local quote = reconstruct_dissect({
+            ip = {
+                ip_len = IP_BASE_LEN + UDP_BASE_LEN + #quote_payload,
+                ip_tos = 0, ip_id = 0, ip_off = 0, ip_ttl = 64,
+                ip_p = IPPROTO_UDP, ip_src = client, ip_dst = server,
+            },
+            udp = {
+                uh_sport = outgoing and udp.uh_sport or udp.uh_dport,
+                uh_dport = outgoing and udp.uh_dport or udp.uh_sport,
+                uh_ulen = UDP_BASE_LEN + #quote_payload,
+            },
+            payload = quote_payload,
+        })
+        if not quote then
+            return false
+        end
+        packet = {
+            ip = {
+                ip_len = IP_BASE_LEN + 8 + #quote,
+                ip_tos = 0, ip_id = 0, ip_off = 0, ip_ttl = 64,
+                ip_p = IPPROTO_ICMP, ip_src = server, ip_dst = client,
+            },
+            icmp = {
+                icmp_type = ICMP_DEST_UNREACH,
+                icmp_code = ICMP_UNREACH_PORT,
+                icmp_data = 0,
+            },
+            payload = quote,
+        }
+    else
+        local ip6 = dis.ip6
+        local client = outgoing and ip6.ip6_src or ip6.ip6_dst
+        local server = outgoing and ip6.ip6_dst or ip6.ip6_src
+        local quote = reconstruct_dissect({
+            ip6 = {
+                ip6_flow = 0x60000000, ip6_plen = UDP_BASE_LEN + #quote_payload,
+                ip6_nxt = IPPROTO_UDP, ip6_hlim = 64,
+                ip6_src = client, ip6_dst = server,
+            },
+            udp = {
+                uh_sport = outgoing and udp.uh_sport or udp.uh_dport,
+                uh_dport = outgoing and udp.uh_dport or udp.uh_sport,
+                uh_ulen = UDP_BASE_LEN + #quote_payload,
+            },
+            payload = quote_payload,
+        })
+        if not quote then
+            return false
+        end
+        packet = {
+            ip6 = {
+                ip6_flow = 0x60000000, ip6_plen = 8 + #quote,
+                ip6_nxt = IPPROTO_ICMPV6, ip6_hlim = 64,
+                ip6_src = server, ip6_dst = client,
+            },
+            icmp = {
+                icmp_type = ICMP6_DST_UNREACH,
+                icmp_code = ICMP6_DST_UNREACH_NOPORT,
+                icmp_data = 0,
+            },
+            payload = quote,
+        }
+    end
+
+    local sent = rawsend_dissect(packet, {
+        ifout = desync.arg and desync.arg.ifout or desync.ifout
+    })
+    if sent then
+        ULOG("WARNING", "zapret:auto_strategy: RESET-UDP->" .. host_or_ip .. ":" .. dport)
+    end
+    return sent
 end
 
 -- Pop and execute the plan instances of the current strategy. Returns the
@@ -2033,6 +2152,9 @@ function auto_strategy(ctx, desync)
                         if auto_check_fails(hrec, arg, crec, decisive or not hrec.had_success) then
                             auto_do_switch(hrec, true, askey, "THROTTLE-UDP", host_or_ip, dport,
                                 false, crec)
+                            if hrec.nstrategy ~= cn then
+                                auto_reset_udp_connection(desync, host_or_ip, dport)
+                            end
                         end
                         return auto_strategy_plan(desync, hrec, verdict, cn)
                     end
