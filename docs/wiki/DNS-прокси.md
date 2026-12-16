@@ -16,10 +16,10 @@
 
 ## Резолверы
 
-Список серверов задаётся на вкладке DNS («🌐 DNS-серверы») и в `configs/dns_proxy.config`, секция `[DEFAULTS]`. **Порядок — это приоритет**: первый адрес становится основным резолвером, остальные работают только как запасные. По умолчанию первым идут DoH-эндпоинты [GeoHide DNS](https://dns.geohide.ru:8443), потому что региональные ответы нужны именно от него:
+Список серверов задаётся на вкладке DNS («🌐 DNS-серверы») и в `configs/dns_proxy.config`, секция `[DEFAULTS]`. **Порядок — это приоритет**: первый адрес становится основным резолвером, остальные работают только как запасные. По умолчанию первым идёт [Zapret DNS](https://dns.zapret.moe/) по DoH (он возвращает релейный ответ для обхода региональных блокировок; обычные TCP/IP на порту 53 в российских сетях перехватываются), затем GeoHide DNS — DoH, TCP и прямые EU/US IP — как запасной:
 
 ```
-upstream=https://geohide.ru/dns-query;https://eu.geohide.ru/dns-query;https://us.geohide.ru/dns-query;5.175.161.3;…;https://dns.zapret.moe/dns-query
+upstream=https://dns.zapret.moe/dns-query;https://doh.zapret.moe/dns-query;https://geohide.ru/dns-query;https://eu.geohide.ru/dns-query;https://us.geohide.ru/dns-query;tcp://geohide.ru;…;192.3.233.253
 bootstrap=1.1.1.1;8.8.8.8;9.9.9.9;77.88.8.8
 timeout=5000
 ```

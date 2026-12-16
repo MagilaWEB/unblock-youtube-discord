@@ -21,9 +21,11 @@ TEST_CASE("dns defaults come from configs/dns_proxy.config", "[unblock][defaults
 	CHECK(DnsProxy::defaultBootstrap() == config.parameterSectionVector("DEFAULTS", "bootstrap").value());
 	CHECK(DnsProxy::defaultTimeout() == config.parameterSection<u32>("DEFAULTS", "timeout").value());
 
-	// The shipped list keeps its priority order: GeoHide first, the rest only
-	// as fallbacks.
-	CHECK(DnsProxy::defaultUpstreams().front() == "https://geohide.ru/dns-query");
+	// The shipped list keeps its priority order: Zapret DNS DoH first, then
+	// GeoHide (DoH, TCP, plain IPs) only as fallbacks.
+	CHECK(DnsProxy::defaultUpstreams().front() == "https://dns.zapret.moe/dns-query");
+	CHECK(DnsProxy::defaultUpstreams()[1] == "https://doh.zapret.moe/dns-query");
+	CHECK(DnsProxy::defaultUpstreams()[2] == "https://geohide.ru/dns-query");
 	CHECK(DnsProxy::defaultUpstreams().size() > 1);
 	CHECK_FALSE(DnsProxy::defaultBootstrap().empty());
 }
