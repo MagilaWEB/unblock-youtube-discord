@@ -20,9 +20,9 @@
 |:---:|:---:|
 | <img src="docs/screenshots/tour.jpg" width="420" alt="Обучение"> | <img src="docs/screenshots/tour-engine.jpg" width="420" alt="Тур: выбор движка обхода"> |
 
-| О программе |
-|:---:|
-| <img src="docs/screenshots/about.jpg" width="420" alt="О программе"> |
+| Zapret | О программе |
+|:---:|:---:|
+| <img src="docs/screenshots/zapret.jpg" width="420" alt="Zapret: движок, сервисы и помощник"> | <img src="docs/screenshots/about.jpg" width="420" alt="О программе"> |
 
 ## 📋 Содержание
 - [📸 Скриншоты](#-скриншоты)
