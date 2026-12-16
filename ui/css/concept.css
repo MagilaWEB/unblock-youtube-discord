@@ -1706,6 +1706,17 @@
 	align-items          : start;
 }
 
+/* Telegram proxy: keep the link field clear of the action row and the two
+   settings rows tight like the concept mock. */
+#tg_proxy > .fld {
+	margin-top: 12px;
+}
+
+#tg_settings .cfg-grid {
+	row-gap   : 10px;
+	column-gap: 14px;
+}
+
 @media (max-width: 900px) {
 	.grid.two {
 		grid-template-columns: 1fr;
