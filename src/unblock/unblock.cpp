@@ -545,6 +545,7 @@ void Unblock::removeService()
 	_zapret1_engine->remove();
 	_zapret2_engine->remove();
 	_zapret_helper.remove();
+	_helper.clear();	// the helper may have published its last snapshot while stopping
 	_win_divert.remove();
 	_clearVpnPauseSignal();
 	_zapret_started.reset();
@@ -569,6 +570,7 @@ void Unblock::stopService()
 	_zapret1_engine->stop();
 	_zapret2_engine->stop();
 	_zapret_helper.stop();
+	_helper.clear();	// the helper may have published its last snapshot while stopping
 	_clearVpnPauseSignal();
 	_zapret_started.reset();
 }
@@ -595,7 +597,13 @@ void Unblock::startService(Technology technology)
 	else
 		_zapret1_engine->stop();
 
+	// The old engine instance must be gone before the new helper starts: its
+	// Lua would keep sending VALID/ERR/EXHAUSTED for the previous strategy and
+	// the fresh helper would record them as verdicts for the new one.
+	engine(technology).stop();
+
 	_zapret_helper.remove();
+	_helper.clear();	// the old helper is gone: drop its snapshots before the new one starts
 
 	auto& eng = engine(technology);
 	if (eng.strategies().empty())

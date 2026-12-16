@@ -247,6 +247,22 @@ void HelperState::clear()
 	_errors.clear();
 	_valid.clear();
 	_exhausted.clear();
+	_stats = {};
+
+	// Drop the snapshots themselves too. Clearing only the local sets was not
+	// enough: the next getter re-read the previous helper incarnation's latest
+	// snapshots (still inside the 5s TTL) and repopulated the sets, so a new
+	// autopick round judged the fresh strategy by the old strategy's verdicts —
+	// a bad previous strategy failed the new one fast before it was even probed.
+	auto& ipc = IPCSignals::get();
+	ipc.clear("helper_seen");
+	ipc.clear("helper_valid");
+	ipc.clear("helper_error");
+	ipc.clear("helper_exhausted");
+	ipc.clear("helper_unjudged");
+	ipc.clear("helper_stats");
+	ipc.clear("helper_checking");
+	ipc.clear("helper_done");
 }
 
 void HelperState::pushConfig() const

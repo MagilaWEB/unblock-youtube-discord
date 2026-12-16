@@ -958,20 +958,21 @@ void ZapretHelper::_checkVpnPause()
 void ZapretHelper::_refreshUnjudged()
 {
 	// Caller holds _mutex. A probe that finished but produced no verdict at all
-	// (no VALID/ERR/EXHAUSTED and no error entry from an earlier verdict) is
-	// promoted into the unjudged bucket once the stale interval passed.
-	// Sticky: only a verdict removes it.
+	// (no VALID/ERR/EXHAUSTED) is promoted into the unjudged bucket once the
+	// stale interval passed. Sticky: only a verdict removes it.
 	//
-	// An error entry is a real lua verdict (ERR, or a failed voice probe), so
-	// it owns the host even when a later probe yields no new verdict: the error
-	// list keeps the last judged strategy name, and only a fresh verdict
-	// (VALID/EXHAUSTED/another ERR) moves the host. Demoting an error here
-	// labelled a host that lua had just failed as "no-verdict", which is the
-	// exact contradiction the lists must not show.
+	// A host that already carries an error entry is the same no-verdict case
+	// after a new probe has completed: Lua rejected a strategy and moved the
+	// host on, and if the new probe never produced a verdict (e.g. it died
+	// before ClientHello, so the tls_client_hello filter never saw it), the
+	// entry's strategy name is already stale and the host is honestly waiting
+	// for a verdict again. ERR erases _probed_at, so a fresh ERR is never
+	// demoted without a new probe. Without this the host sits in error for
+	// ever and the outer autopick waits on an error no probe can clear.
 	const auto now = std::chrono::steady_clock::now();
 	for (const auto& [host, probed] : _probed_at)
 	{
-		if (_valid_hosts.contains(host) || _exhausted_hosts.contains(host) || _error_hosts.contains(host))
+		if (_valid_hosts.contains(host) || _exhausted_hosts.contains(host))
 			continue;
 
 		if (_unjudged_hosts.contains(host))
@@ -980,8 +981,10 @@ void ZapretHelper::_refreshUnjudged()
 		if (_queue.contains(host) || _in_check.contains(host))
 			continue;
 
-		if ((now - probed) < _errors_recheck_interval)
+		if (!_error_hosts.contains(host) && (now - probed) < _errors_recheck_interval)
 			continue;
+
+		_error_hosts.erase(host);
 
 		ErrorInfo info;
 		info.first	  = now;

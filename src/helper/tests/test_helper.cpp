@@ -936,21 +936,21 @@ TEST_CASE("unjudged: stale probe is promoted and sticky", "[helper][unjudged]")
 	CHECK(t.unjudgedHosts().contains("a.com"));
 }
 
-TEST_CASE("unjudged: a probe after an error keeps the verdict", "[helper][unjudged]")
+TEST_CASE("unjudged: a probe after an error demotes the stale error", "[helper][unjudged]")
 {
 	ZapretHelperTest t;
 	t.handleMessage("ERR:a.com:direct");
 	REQUIRE(t.errorHosts().size() == 1);
 
-	// The probe that followed produced no verdict, but the error is itself a
-	// verdict from lua: the host must stay in the error list with its strategy,
-	// not be relabelled "no-verdict".
+	// A new probe completed after the error and produced no verdict: the error's
+	// strategy is stale (lua moved the host to the next strategy), so the host
+	// is honestly waiting for a verdict again — and the outer autopick can
+	// settle instead of waiting on an error no probe can clear.
 	t.probedAt()["a.com"] = std::chrono::steady_clock::now();
 	t.refreshUnjudged();
 
-	REQUIRE(t.errorHosts().size() == 1);
-	CHECK(t.errorStrategy("a.com") == "direct");
-	CHECK(t.unjudgedHosts().empty());
+	CHECK(t.errorHosts().empty());
+	REQUIRE(t.unjudgedHosts().contains("a.com"));
 }
 
 TEST_CASE("unjudged: an error with no probe since stays an error", "[helper][unjudged]")
