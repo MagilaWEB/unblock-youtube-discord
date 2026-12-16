@@ -260,8 +260,12 @@ window.__dom_hover = function (h_el, h_desc, activeClass) {
 	desc.style.position = "fixed";
 
 	let IsValid = event => {
-		if (!event.srcElement || !event.srcElement.parentElement) return false;
-		return event.srcElement === element || event.srcElement.parentElement === element;
+		let target = event.target || event.srcElement;
+		if (!target) return false;
+		// Any descendant belongs to the widget: inputs can sit inside helper
+		// wrappers (.field-number) or step buttons, so the old self/parent-only
+		// check silently dropped their hover pop-ups.
+		return target === element || element.contains(target);
 	};
 
 	element.addEventListener("mousemove", event => {
@@ -281,6 +285,9 @@ window.__dom_hover = function (h_el, h_desc, activeClass) {
 		if (IsValid(event)) desc.classList.add(activeClass);
 	});
 	element.addEventListener("mouseout", event => {
+		// Moving between children of the same widget is not leaving it.
+		let related = event.relatedTarget;
+		if (related && element.contains(related)) return;
 		if (IsValid(event)) {
 			desc.classList.remove(activeClass);
 			desc.style.left = -1000;
