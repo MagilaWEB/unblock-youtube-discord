@@ -36,6 +36,7 @@ void StrategiesZapret2::_uploadStrategies()
 
 	_init_lua_to_zapret();
 	_blob_init_to_zapret();
+	_applyWssizeGlobalOptions();
 
 	_normalizeStrategyFinal();
 }
@@ -136,6 +137,67 @@ void StrategiesZapret2::_blob_init_to_zapret()
 
 		_strategy_dpi.erase(iter());
 	}
+}
+
+void StrategiesZapret2::_applyWssizeGlobalOptions()
+{
+	bool has_wssize_fixer = false;
+	bool has_wssize		  = false;
+
+	for (const auto& line : _strategy_dpi)
+	{
+		const std::string_view line_view{ line };
+		for (auto pos = line_view.find("--lua-desync="); pos != std::string_view::npos; pos = line_view.find("--lua-desync=", pos + 1))
+		{
+			const auto name_begin = pos + std::string_view{ "--lua-desync=" }.size();
+			const auto name_end	  = line_view.find(':', name_begin);
+			const auto name		  = line_view.substr(name_begin, name_end == std::string_view::npos ? std::string_view::npos : name_end - name_begin);
+
+			if (name == "wssize_fixer")
+				has_wssize_fixer = true;
+			else if (name == "wssize")
+				has_wssize = true;
+		}
+	}
+
+	if (!has_wssize_fixer && !has_wssize)
+		return;
+
+	auto has_option = [this](std::string_view option)
+	{ return std::ranges::any_of(_strategy_dpi, [option](const std::string& line) { return line.starts_with(option); }); };
+
+	// A requirement must win over a conflicting explicit value in a config
+	// (--wf-tcp-empty=0 / --ipcache-hostname=0); rewrite that line in place so
+	// the global ordering does not change and the last option cannot win.
+	auto ensure_enabled = [this](std::string_view option, std::string_view required)
+	{
+		for (auto& line : _strategy_dpi)
+		{
+			if (line == option || line.starts_with(std::string{ option } + "="))
+			{
+				line = required;
+				return false;
+			}
+		}
+		return true;
+	};
+
+	std::vector<std::string> global_lines;
+	if (has_wssize_fixer && ensure_enabled("--wf-tcp-empty", "--wf-tcp-empty=1"))
+		global_lines.emplace_back("--wf-tcp-empty=1");
+	if (ensure_enabled("--ipcache-hostname", "--ipcache-hostname=1"))
+		global_lines.emplace_back("--ipcache-hostname=1");
+	if (!has_option("--ipcache-lifetime"))
+		global_lines.emplace_back("--ipcache-lifetime=8400");
+
+	if (global_lines.empty())
+		return;
+
+	// phase-zero wssize and wssize_fixer with hostlists need ipcache-hostname to map
+	// the connection to a hostlist; on Windows wssize_fixer must still see the
+	// empty ACKs until the end of TCP, which --wf-tcp-empty=1 keeps in the flow.
+	const auto after_ctrack = std::ranges::find(_strategy_dpi, "--ctrack-disable=0");
+	_strategy_dpi.insert(after_ctrack == _strategy_dpi.end() ? _strategy_dpi.begin() : after_ctrack + 1, global_lines.begin(), global_lines.end());
 }
 
 void StrategiesZapret2::_normalizeFinalLine(std::string& line)

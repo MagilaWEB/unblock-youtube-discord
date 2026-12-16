@@ -411,3 +411,119 @@ TEST_CASE("discord.media skips direct and voice UDP settles on the first reply",
 			CHECK_FALSE(line.contains(":group="));
 		}
 }
+
+// The wssize_fixer strategies need global options on the winws2 command line:
+// the fixer must see the empty ACKs until the end of TCP on Windows
+// (--wf-tcp-empty=1), and phase-zero wssize with hostlists needs the hostname
+// ipcache. The options belong before the first profile and only once.
+TEST_CASE("1.6.2 wssize_fixer strategies get wssize global options once before profiles", "[zapret2][wssize]")
+{
+	struct Case
+	{
+		std::string_view file;
+		std::string_view fake;
+		std::string_view fixer;
+	};
+
+	static constexpr Case cases[]{
+		{ "strategy_super_c.config",
+		 "--lua-desync=fake:blob=TLS_GOOGLE:repeats=6:tcp_ts=-5000000:tcp_md5:strategy=39", "--lua-desync=wssize_fixer:wsize=1:scale=6:strategy=39"   },
+		{ "strategy_super_d.config",
+		 "--lua-desync=fake:blob=TLS_IANA:repeats=8:tcp_seq=1000:tcp_ts=-5000000:strategy=37", "--lua-desync=wssize_fixer:wsize=1:scale=5:strategy=37" },
+	};
+
+	for (const auto& test_case : cases)
+	{
+		StrategiesZapret2Test t;
+
+		auto config = std::make_shared<File>();
+		config->open({ Core::get().configsPath() / "service_setting" }, ".config", true);
+		REQUIRE(config->isOpen());
+		t.serviceConfig(config);
+		t.optionalServices({ "discord", "game_mod" });
+
+		t.strategies.changeDirVersion("1.6.2");
+		t.strategies.changeStrategy(test_case.file);
+
+		const auto& args = t.strategies.getStrategy();
+
+		const auto first_new	   = std::ranges::find_if(args, [](const std::string& line) { return line.starts_with("--new"); });
+		const auto first_new_index = static_cast<size_t>(first_new - args.begin());
+
+		for (const std::string_view option : { "--wf-tcp-empty=1", "--ipcache-hostname=1", "--ipcache-lifetime=8400" })
+		{
+			const std::string option_str{ option };
+			CHECK(std::ranges::count(args, option_str) == 1);
+
+			const auto option_it = std::ranges::find(args, option_str);
+			REQUIRE(option_it != args.end());
+			CHECK(static_cast<size_t>(option_it - args.begin()) < first_new_index);
+		}
+
+		const auto fixer_it = std::ranges::find(args, std::string{ test_case.fixer });
+		REQUIRE(fixer_it != args.end());
+		const auto fixer_index = static_cast<size_t>(fixer_it - args.begin());
+		REQUIRE(fixer_index >= 4);
+		CHECK(args[fixer_index - 4] == test_case.fake);
+		CHECK(args[fixer_index - 3] == "--payload=all");
+		CHECK(args[fixer_index - 2] == "--out-range=a");
+		CHECK(args[fixer_index - 1] == "--in-range=x");
+	}
+}
+
+// A config without wssize/wssize_fixer must stay untouched: the global options
+// are added only when the plan actually asks for the wssize logic.
+TEST_CASE("1.6.0 strategy without wssize gets no wssize global options", "[zapret2][wssize]")
+{
+	StrategiesZapret2Test t;
+
+	auto config = std::make_shared<File>();
+	config->open({ Core::get().configsPath() / "service_setting" }, ".config", true);
+	REQUIRE(config->isOpen());
+	t.serviceConfig(config);
+	t.optionalServices({ "discord", "youtube", "game_mod" });
+
+	t.strategies.changeDirVersion("1.6.0");
+	t.strategies.changeStrategy("strategy_super_a.config");
+
+	const auto& args = t.strategies.getStrategy();
+
+	CHECK(std::ranges::none_of(args, [](const std::string& line) { return line.contains("wssize"); }));
+	CHECK(std::ranges::count(args, std::string{ "--wf-tcp-empty=1" }) == 0);
+	CHECK(std::ranges::count(args, std::string{ "--ipcache-hostname=1" }) == 0);
+	CHECK(std::ranges::count(args, std::string{ "--ipcache-lifetime=8400" }) == 0);
+}
+
+// Every strategy must stay unique across configs: the new wssize_fixer
+// strategies in super_c and super_d differ in both scale and strategy number.
+TEST_CASE("wssize_fixer strategies are unique between super_c and super_d", "[zapret2][wssize]")
+{
+	auto load_wssize_fixer = [](std::string_view file)
+	{
+		StrategiesZapret2Test t;
+
+		auto config = std::make_shared<File>();
+		config->open({ Core::get().configsPath() / "service_setting" }, ".config", true);
+		if (!config->isOpen())
+			return std::vector<std::string>{};
+
+		t.serviceConfig(config);
+		t.optionalServices({ "discord", "game_mod" });
+
+		t.strategies.changeDirVersion("1.6.2");
+		t.strategies.changeStrategy(file);
+
+		std::vector<std::string> result;
+		for (const auto& line : t.strategies.getStrategy())
+			if (line.starts_with("--lua-desync=wssize_fixer"))
+				result.push_back(line);
+		return result;
+	};
+
+	const auto super_c = load_wssize_fixer("strategy_super_c.config");
+	const auto super_d = load_wssize_fixer("strategy_super_d.config");
+
+	REQUIRE(super_c.size() == 1);
+	REQUIRE(super_d.size() == 1);
+	CHECK(super_c[0] != super_d[0]);
+}

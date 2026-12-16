@@ -40,6 +40,7 @@ private:
 
 	void _init_lua_to_zapret();
 	void _blob_init_to_zapret();
+	void _applyWssizeGlobalOptions();
 	void _normalizeStrategyFinal();
 	void _luaDesyncNumberStrategy(std::string& str);
 	void _normalizeFinalLine(std::string& line);
