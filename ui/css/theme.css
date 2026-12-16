@@ -17,20 +17,22 @@
 	left           : -100%;
 	opacity        : 0;
 	visibility     : hidden;
-	width          : 34ch;
-	max-width      : 420px;
+	width          : max-content;
+	max-width      : min(calc(100vw - 24px), clamp(260px, 34vw, 520px));
 	padding        : 10px 12px;
 	margin-left    : 1em;
 	font-size      : 12px;
 	line-height    : 1.5;
 	color          : var(--text-dim);
-	background     : var(--panel-strong);
+	background     : var(--panel);
+	backdrop-filter: blur(14px);
 	border         : 1px solid var(--stroke-strong);
 	border-radius  : var(--radius-sm);
 	box-shadow     : var(--shadow);
 	transform      : none;
 	pointer-events : none;
 	z-index        : 70;
+	overflow-wrap  : break-word;
 	will-change    : transform, opacity;
 }
 
