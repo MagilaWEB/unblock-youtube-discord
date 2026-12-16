@@ -770,6 +770,53 @@ void UiZapretPage::_selectConfigUpdate()
 	_ui->unblock()->changeStrategy(_technology, jsToCpp(_select_config->getSelectedOptionValue()));
 }
 
+void UiZapretPage::_syncConfigSelection(std::string_view active_config, const std::vector<std::string>& strategies_list)
+{
+	if (!_select_config->isCreate() || !std::ranges::contains(strategies_list, active_config))
+		return;
+
+	_select_config->clear();
+	for (const auto& strategy : strategies_list)
+		_select_config->createOption(strategy, strategy);
+	_select_config->show();
+
+	const std::string selected{ active_config };
+	_select_config->setSelectedOptionValue(selected);
+	_ui->userConfig()->writeSectionParameter(_rememberSection(), "config", selected);
+}
+
+void UiZapretPage::_queueConfigSelection(std::string_view active_config)
+{
+	// Called from the autopick worker: snapshot the engine's option list too, so
+	// the UI thread never reads it while the runner is switching configs.
+	auto strategies_list = _ui->unblock()->getStrategiesList(_technology);
+
+	std::lock_guard lock{ _config_sync_mutex };
+	_config_sync_pending.assign(active_config);
+	_config_options_pending = std::move(strategies_list);
+	_config_sync_queued		= true;
+}
+
+bool UiZapretPage::_applyQueuedConfigSelection()
+{
+	std::string				 active_config;
+	std::vector<std::string> strategies_list;
+	{
+		std::lock_guard lock{ _config_sync_mutex };
+		if (!_config_sync_queued)
+			return false;
+
+		active_config	= std::move(_config_sync_pending);
+		strategies_list = std::move(_config_options_pending);
+		_config_sync_pending.clear();
+		_config_options_pending.clear();
+		_config_sync_queued = false;
+	}
+
+	_syncConfigSelection(active_config, strategies_list);
+	return true;
+}
+
 void UiZapretPage::_initFakeKey()
 {
 	if (_technology != Technology::Zapret1)
@@ -1037,6 +1084,8 @@ void UiZapretPage::updateState()
 	// The button mirrors the live state on every tick (see _buttonUpdate).
 	_buttonUpdate();
 	_updateEngineProgress();
+	if (_applyQueuedConfigSelection())
+		_updateHeroFacts();
 
 	// Block the engine controls while a start/stop runs or an auto-pick is in
 	// flight; the progress panel in the card carries the feedback instead of a
@@ -1740,6 +1789,10 @@ void UiZapretPage::_pickOnIteration(std::string_view version, bool changed, Tech
 	// it and reflect it in the selector.
 	_syncFakeProfile();
 
+	// The runner switches configs directly inside the engine; queue the active
+	// name for the selector update on the UI thread.
+	_queueConfigSelection(_ui->unblock()->getNameStrategies(_technology));
+
 	// A fresh config: back to stage 0. The config/set line is owned by
 	// _updateMetrics, so nothing is written here.
 	setStep(_ap_step1, "run");
@@ -1751,6 +1804,7 @@ void UiZapretPage::_pickOnIteration(std::string_view version, bool changed, Tech
 void UiZapretPage::_pickOnWon(const AutoStrategyResult& result)
 {
 	_ui->userConfig()->writeSectionParameter(_rememberSection(), "config", result.strategy);
+	_queueConfigSelection(result.strategy);
 
 	setStep(_ap_step1, "done");
 	setStep(_ap_step2, "done");

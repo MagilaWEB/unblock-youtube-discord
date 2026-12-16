@@ -29,6 +29,7 @@ namespace ui::dom::tour
 				pleft = target.left - pw - gap;
 				if (pleft < margin)
 					pleft = target.right() + gap;
+
 				pleft = std::min(pleft, vw - pw - margin);
 			}
 			else
@@ -36,8 +37,10 @@ namespace ui::dom::tour
 				pleft = target.right() + gap;
 				if (pleft + pw > vw - margin)
 					pleft = target.left - pw - gap;
+
 				pleft = std::max(margin, pleft);
 			}
+
 			ptop = target.top + target.height / 2 - ph / 2;
 			ptop = std::clamp(ptop, margin, vh - ph - margin);
 		}

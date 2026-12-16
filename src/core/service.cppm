@@ -156,6 +156,7 @@ private:
 	void		 _initScManager();
 	void		 _waitStatusService(DWORD check_state, DWORD check_stat_end, std::function<void()>&& on_timeout = [] {});
 	StartOutcome _waitStarted();
+	bool		 _reassertAutoStart(DWORD& error);
 	void		 _recordFailure(ServiceFailure::Stage stage, u32 win32_error);
 	void		 _refreshCachedRunning();
 	void		 _report(ServiceProgress::Stage stage, bool error = false);

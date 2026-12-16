@@ -513,6 +513,10 @@ export class UiZapretPage
 	// Autopick card (two live stages + verdict), driven by AutoStrategyRunner.
 	BUTTON(_cancel_auto_config);
 	std::atomic_bool				_pick_active{ false };
+	std::mutex						_config_sync_mutex;
+	std::string						_config_sync_pending;
+	std::vector<std::string>		_config_options_pending;
+	bool							_config_sync_queued{ false };
 	size_t							_pick_expected_count{ 0 };
 	// Hosts the running pick judges: the card's counters are filtered to this
 	// set so they agree with "Expected hosts" instead of counting hosts the
@@ -676,6 +680,9 @@ private:
 
 	void _selectConfig();
 	void _selectConfigUpdate();
+	void _syncConfigSelection(std::string_view active_config, const std::vector<std::string>& strategies_list);
+	void _queueConfigSelection(std::string_view active_config);
+	bool _applyQueuedConfigSelection();
 
 	// Fake profile selector (Zapret1 only).
 	void _initFakeKey();

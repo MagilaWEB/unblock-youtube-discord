@@ -66,7 +66,8 @@ void Scheduler::loop()
 		lk.unlock();
 
 		// A running callback cannot be stopped by cancel — that is what the
-		// stale flag is for (see Tutorial::_gen). The worker must never die.
+		// stale flag is for (see Tutorial::_gen). The worker must never die:
+		// Debug::error throws in debug builds, so report failures via warning.
 		if (!dropped)
 		{
 			try
@@ -75,11 +76,11 @@ void Scheduler::loop()
 			}
 			catch (const std::exception& e)
 			{
-				Debug::error("Scheduler task threw: {}", e.what());
+				Debug::warning("Scheduler task threw: {}", e.what());
 			}
 			catch (...)
 			{
-				Debug::error("Scheduler task threw unknown exception");
+				Debug::warning("Scheduler task threw unknown exception");
 			}
 		}
 

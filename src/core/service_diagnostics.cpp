@@ -256,14 +256,10 @@ std::string DiagnosticReport::issueText() const
 	return text;
 }
 
-DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvidence& evidence)
+namespace
 {
-	DiagnosticReport report;
-	report.service = failure.service_name;
-
-	// The verdict is chosen by the strongest piece of evidence; everything that
-	// is merely suspicious only fills the checklist.
-	enum class Cause
+	// Ordered by rank: a lower value wins when competing causes are present.
+	enum class Cause : u8
 	{
 		// A registration stuck in delete-pending outranks everything else: the
 		// SCM refuses to start it and refuses every config heal, so no other
@@ -289,521 +285,562 @@ DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvide
 		None,
 	};
 
-	auto rank = [](Cause cause)
+	// The report under construction plus the strongest cause seen so far.
+	struct ReportDraft
 	{
-		switch (cause)
+		DiagnosticReport report;
+		Cause			 cause{ Cause::None };
+
+		void promote(Cause candidate)
 		{
-		case Cause::DeletePending:
-			return 0;
-		case Cause::Disabled:
-			return 1;
-		case Cause::ImageMissing:
-			return 2;
-		case Cause::Probe:
-			return 3;
-		case Cause::Scm:
-			return 4;
-		case Cause::ExitCode:
-			return 5;
-		case Cause::Antivirus:
-			return 6;
-		case Cause::Registration:
-			return 7;
-		case Cause::Driver:
-			return 8;
-		case Cause::Conflict:
-			return 9;
-		case Cause::Rights:
-			return 10;
-		case Cause::Path:
-			return 11;
-		case Cause::None:
-			return 12;
+			if (candidate < cause)
+				cause = candidate;
 		}
-		return 12;
+
+		void addCheck(DiagnosticCheck::Level level, std::string text) { report.checks.emplace_back(level, std::move(text)); }
+
+		void addRecommendation(std::string text) { report.recommendations.push_back(std::format("{}. {}", report.recommendations.size() + 1, text)); }
 	};
 
-	Cause cause	  = Cause::None;
-	auto  promote = [&cause, &rank](Cause candidate)
+	bool isFileGone(const CollectedEvidence& evidence)
 	{
-		if (rank(candidate) < rank(cause))
-			cause = candidate;
-	};
-
-	auto add_check = [&report](DiagnosticCheck::Level level, std::string text) { report.checks.emplace_back(level, std::move(text)); };
-
-	auto add_recommendation = [&report](std::string text)
-	{ report.recommendations.push_back(std::format("{}. {}", report.recommendations.size() + 1, text)); };
-
-	// --- Raw data ------------------------------------------------------------
-	report.raw.push_back(std::format("service={}", failure.service_name));
-	report.raw.push_back(std::format("binary={}", failure.binary_path));
-	report.raw.push_back(std::format("stage={}", stageText(failure.stage)));
-	report.raw.push_back(std::format("win32_error={} ({})", failure.win32_error, hex(failure.win32_error)));
-	report.raw.push_back(std::format("win32_exit_code={} ({})", failure.win32_exit_code, hex(failure.win32_exit_code)));
-	report.raw.push_back(std::format("specific_exit_code={} ({})", failure.specific_exit_code, hex(failure.specific_exit_code)));
-	report.raw.push_back(std::format("service_state={}", failure.state));
-	report.raw.push_back(std::format("checkpoint={}", failure.checkpoint));
-	report.raw.push_back(std::format("lived_ms={}", failure.lived_ms));
-	report.raw.push_back(std::format("created_during_this_run={}", failure.created));
-
-	if (!evidence.install_path.empty())
-		report.raw.push_back(std::format("install_path={}", evidence.install_path));
-	if (evidence.registration_known)
-		report.raw.push_back(std::format("registered_command={}", evidence.registered_command));
-	for (const auto& file : evidence.missing_files)
-		report.raw.push_back(std::format("missing_file={}", file));
-	for (const auto& file : evidence.blocked_files)
-		report.raw.push_back(std::format("blocked_file={}", file));
-	for (const auto& process : evidence.conflicting_processes)
-		report.raw.push_back(std::format("conflicting_process={}", process));
-	for (const auto& issue : evidence.path_issues)
-		report.raw.push_back(std::format("path_issue={}", issue));
-	for (const auto& event : evidence.scm_events)
-		report.raw.push_back(
-			std::format("scm_event id={} time={} msg={}", event.id, event.time_utc_ms, flatten(event.message.empty() ? event.xml : event.message))
-		);
-	for (const auto& event : evidence.defender_events)
-		report.raw.push_back(
-			std::format(
-				"defender_event id={} time={} msg={}",
-				event.id,
-				event.time_utc_ms,
-				flatten(event.message.empty() ? event.xml : event.message)
-			)
-		);
-	if (evidence.probe_attempted)
-	{
-		report.raw.push_back(
-			std::format("probe_started={} timed_out={} exit_code={}", evidence.probe_started, evidence.probe_timed_out, evidence.probe_exit_code)
-		);
-		if (!evidence.probe_out.empty())
-			report.raw.push_back("probe_stdout=" + flatten(evidence.probe_out));
-		if (!evidence.probe_err.empty())
-			report.raw.push_back("probe_stderr=" + flatten(evidence.probe_err));
+		return !evidence.binary_exists || !evidence.missing_files.empty();
 	}
 
-	// --- Codes ---------------------------------------------------------------
-	if (failure.win32_exit_code != 0)
+	std::string probeFullText(const CollectedEvidence& evidence)
 	{
-		add_check(
-			DiagnosticCheck::Level::Failed,
-			utils::format(localized("str_diag_check_exit_code"), hex(failure.win32_exit_code), codeText(failure.win32_exit_code))
-		);
-	}
-	else
-	{
-		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_exit_code_ok"));
+		return flatten(evidence.probe_err.empty() ? evidence.probe_out : evidence.probe_err);
 	}
 
-	if (failure.specific_exit_code != 0)
-		add_check(
-			DiagnosticCheck::Level::Failed,
-			utils::format(localized("str_diag_check_specific_code"), failure.specific_exit_code, codeText(failure.specific_exit_code))
-		);
-
-	if (failure.win32_error != 0)
-		add_check(
-			DiagnosticCheck::Level::Failed,
-			utils::format(localized("str_diag_check_win32_error"), hex(failure.win32_error), codeText(failure.win32_error))
-		);
-
-	// An image-level crash code names the fault on its own (missing DLL, bad
-	// DLL init, access violation, stack overflow), so it outranks the softer
-	// signals below. The generic SCM codes (1067, and alike) do not: they only
-	// say "the process is gone", so they stay a check.
-	const bool crash_code = failure.win32_exit_code == 0xC0'00'01'35 || failure.win32_exit_code == 0xC0'00'01'42
-						 || failure.win32_exit_code == 0xC0'00'00'05 || failure.win32_exit_code == 0xC0'00'00'FD;
-	if (crash_code)
-		promote(Cause::ExitCode);
-
-	add_check(DiagnosticCheck::Level::Warning, utils::format(localized("str_diag_check_lifetime"), failure.lived_ms));
-
-	// A file that is not on disk cannot be blamed by the probe: the probe ran a
-	// command whose target is missing, so its exit code is noise. The
-	// missing-file evidence below owns the verdict then.
-	const bool file_gone = !evidence.binary_exists || !evidence.missing_files.empty();
-
-	// The probe output is the only evidence that shows the actual crash text.
-	// The attached report keeps it whole; only the issue summary, which has to
-	// survive as a URL, is clipped.
-	const std::string probe_full   = flatten(evidence.probe_err.empty() ? evidence.probe_out : evidence.probe_err);
-	const std::string probe_output = clip(probe_full, 400);
-
-	// A silently dying engine is explained by another owner of what it needs - a
-	// copy of the app or a driver from another build - and a probe that printed
-	// nothing proves nothing about the binary. That evidence owns the verdict
-	// then, the same rule as for a file that is not on disk.
-	const bool structure_owns = probe_full.empty() && (!evidence.conflicting_processes.empty() || evidence.windivert_driver_foreign);
-	if (evidence.probe_attempted)
+	void appendRawFacts(DiagnosticReport& report, const ServiceFailure& failure, const CollectedEvidence& evidence)
 	{
-		if (!evidence.probe_started)
+		report.raw.push_back(std::format("service={}", failure.service_name));
+		report.raw.push_back(std::format("binary={}", failure.binary_path));
+		report.raw.push_back(std::format("stage={}", stageText(failure.stage)));
+		report.raw.push_back(std::format("win32_error={} ({})", failure.win32_error, hex(failure.win32_error)));
+		report.raw.push_back(std::format("win32_exit_code={} ({})", failure.win32_exit_code, hex(failure.win32_exit_code)));
+		report.raw.push_back(std::format("specific_exit_code={} ({})", failure.specific_exit_code, hex(failure.specific_exit_code)));
+		report.raw.push_back(std::format("service_state={}", failure.state));
+		report.raw.push_back(std::format("checkpoint={}", failure.checkpoint));
+		report.raw.push_back(std::format("lived_ms={}", failure.lived_ms));
+		report.raw.push_back(std::format("created_during_this_run={}", failure.created));
+
+		if (!evidence.install_path.empty())
+			report.raw.push_back(std::format("install_path={}", evidence.install_path));
+		if (evidence.registration_known)
+			report.raw.push_back(std::format("registered_command={}", evidence.registered_command));
+		for (const auto& file : evidence.missing_files)
+			report.raw.push_back(std::format("missing_file={}", file));
+		for (const auto& file : evidence.blocked_files)
+			report.raw.push_back(std::format("blocked_file={}", file));
+		for (const auto& process : evidence.conflicting_processes)
+			report.raw.push_back(std::format("conflicting_process={}", process));
+		for (const auto& issue : evidence.path_issues)
+			report.raw.push_back(std::format("path_issue={}", issue));
+		for (const auto& event : evidence.scm_events)
+			report.raw.push_back(
+				std::format("scm_event id={} time={} msg={}", event.id, event.time_utc_ms, flatten(event.message.empty() ? event.xml : event.message))
+			);
+		for (const auto& event : evidence.defender_events)
+			report.raw.push_back(
+				std::format(
+					"defender_event id={} time={} msg={}",
+					event.id,
+					event.time_utc_ms,
+					flatten(event.message.empty() ? event.xml : event.message)
+				)
+			);
+		if (evidence.probe_attempted)
 		{
-			add_check(DiagnosticCheck::Level::Warning, localized("str_diag_check_probe_failed"));
+			report.raw.push_back(
+				std::format("probe_started={} timed_out={} exit_code={}", evidence.probe_started, evidence.probe_timed_out, evidence.probe_exit_code)
+			);
+			if (!evidence.probe_out.empty())
+				report.raw.push_back("probe_stdout=" + flatten(evidence.probe_out));
+			if (!evidence.probe_err.empty())
+				report.raw.push_back("probe_stderr=" + flatten(evidence.probe_err));
 		}
-		else if (evidence.probe_timed_out)
+	}
+
+	void addCodeChecks(ReportDraft& draft, const ServiceFailure& failure)
+	{
+		if (failure.win32_exit_code != 0)
 		{
-			add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_probe_ok"));
-			if (!file_gone)
-				promote(Cause::Probe);
-		}
-		else if (evidence.probe_exit_code == c_error_failed_service_controller_connect)
-		{
-			// Nothing to conclude: the image is a service and refuses to run
-			// outside the Service Control Manager.
-			add_check(DiagnosticCheck::Level::Warning, localized("str_diag_check_probe_not_indicative"));
-		}
-		else if (evidence.probe_exit_code == 0)
-		{
-			add_check(DiagnosticCheck::Level::Warning, localized("str_diag_check_probe_zero"));
-			if (!file_gone && !structure_owns)
-				promote(Cause::Probe);
+			draft.addCheck(
+				DiagnosticCheck::Level::Failed,
+				utils::format(localized("str_diag_check_exit_code"), hex(failure.win32_exit_code), codeText(failure.win32_exit_code))
+			);
 		}
 		else
 		{
-			add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_probe_exit"), hex(evidence.probe_exit_code)));
-			if (!file_gone && !structure_owns)
-				promote(Cause::Probe);
+			draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_exit_code_ok"));
 		}
 
-		if (!probe_full.empty())
-			add_check(DiagnosticCheck::Level::Warning, utils::format(localized("str_diag_check_probe_output"), probe_full));
+		if (failure.specific_exit_code != 0)
+			draft.addCheck(
+				DiagnosticCheck::Level::Failed,
+				utils::format(localized("str_diag_check_specific_code"), failure.specific_exit_code, codeText(failure.specific_exit_code))
+			);
+
+		if (failure.win32_error != 0)
+			draft.addCheck(
+				DiagnosticCheck::Level::Failed,
+				utils::format(localized("str_diag_check_win32_error"), hex(failure.win32_error), codeText(failure.win32_error))
+			);
+
+		// An image-level crash code names the fault on its own (missing DLL, bad
+		// DLL init, access violation, stack overflow), so it outranks the softer
+		// signals below. The generic SCM codes (1067, and alike) do not: they only
+		// say "the process is gone", so they stay a check.
+		const bool crash_code = failure.win32_exit_code == 0xC0'00'01'35 || failure.win32_exit_code == 0xC0'00'01'42
+							 || failure.win32_exit_code == 0xC0'00'00'05 || failure.win32_exit_code == 0xC0'00'00'FD;
+		if (crash_code)
+			draft.promote(Cause::ExitCode);
+
+		draft.addCheck(DiagnosticCheck::Level::Warning, utils::format(localized("str_diag_check_lifetime"), failure.lived_ms));
 	}
-	else
+
+	void addProbeChecks(ReportDraft& draft, const CollectedEvidence& evidence)
 	{
-		add_check(DiagnosticCheck::Level::Skipped, localized("str_diag_check_probe_skipped"));
+		// A file that is not on disk cannot be blamed by the probe: the probe ran a
+		// command whose target is missing, so its exit code is noise. The
+		// missing-file evidence below owns the verdict then.
+		const bool file_gone = isFileGone(evidence);
+
+		// The probe output is the only evidence that shows the actual crash text.
+		// The attached report keeps it whole; only the issue summary, which has to
+		// survive as a URL, is clipped.
+		const std::string probe_full = probeFullText(evidence);
+
+		// A silently dying engine is explained by another owner of what it needs - a
+		// copy of the app or a driver from another build - and a probe that printed
+		// nothing proves nothing about the binary. That evidence owns the verdict
+		// then, the same rule as for a file that is not on disk.
+		const bool structure_owns = probe_full.empty() && (!evidence.conflicting_processes.empty() || evidence.windivert_driver_foreign);
+		if (evidence.probe_attempted)
+		{
+			if (!evidence.probe_started)
+			{
+				draft.addCheck(DiagnosticCheck::Level::Warning, localized("str_diag_check_probe_failed"));
+			}
+			else if (evidence.probe_timed_out)
+			{
+				draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_probe_ok"));
+				if (!file_gone)
+					draft.promote(Cause::Probe);
+			}
+			else if (evidence.probe_exit_code == c_error_failed_service_controller_connect)
+			{
+				// Nothing to conclude: the image is a service and refuses to run
+				// outside the Service Control Manager.
+				draft.addCheck(DiagnosticCheck::Level::Warning, localized("str_diag_check_probe_not_indicative"));
+			}
+			else if (evidence.probe_exit_code == 0)
+			{
+				draft.addCheck(DiagnosticCheck::Level::Warning, localized("str_diag_check_probe_zero"));
+				if (!file_gone && !structure_owns)
+					draft.promote(Cause::Probe);
+			}
+			else
+			{
+				draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_probe_exit"), hex(evidence.probe_exit_code)));
+				if (!file_gone && !structure_owns)
+					draft.promote(Cause::Probe);
+			}
+
+			if (!probe_full.empty())
+				draft.addCheck(DiagnosticCheck::Level::Warning, utils::format(localized("str_diag_check_probe_output"), probe_full));
+		}
+		else
+		{
+			draft.addCheck(DiagnosticCheck::Level::Skipped, localized("str_diag_check_probe_skipped"));
+		}
 	}
 
 	// The engine's own words, recorded by SvcHost: worth showing even when the
 	// probe printed nothing, because that is exactly when it matters.
-	if (!evidence.engine_log_tail.empty())
-		add_check(
-			DiagnosticCheck::Level::Warning,
-			utils::format(localized("str_diag_check_engine_log"), evidence.engine_log_path, clip(evidence.engine_log_tail, 2'000))
-		);
+	void addEngineLogCheck(ReportDraft& draft, const CollectedEvidence& evidence)
+	{
+		if (!evidence.engine_log_tail.empty())
+			draft.addCheck(
+				DiagnosticCheck::Level::Warning,
+				utils::format(localized("str_diag_check_engine_log"), evidence.engine_log_path, clip(evidence.engine_log_tail, 2'000))
+			);
+	}
 
 	// --- Service Control Manager log ----------------------------------------
-	if (evidence.scm_events.empty())
+	void addScmChecks(ReportDraft& draft, const CollectedEvidence& evidence)
 	{
-		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_scm_empty"));
-	}
-	else
-	{
-		add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_scm_found"), evidence.scm_events.size()));
-		for (const auto& event : evidence.scm_events)
-			add_check(
-				DiagnosticCheck::Level::Warning,
-				utils::format(localized("str_diag_check_event"), event.id, flatten(event.message.empty() ? event.xml : event.message))
-			);
-		promote(Cause::Scm);
+		if (evidence.scm_events.empty())
+		{
+			draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_scm_empty"));
+		}
+		else
+		{
+			draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_scm_found"), evidence.scm_events.size()));
+			for (const auto& event : evidence.scm_events)
+				draft.addCheck(
+					DiagnosticCheck::Level::Warning,
+					utils::format(localized("str_diag_check_event"), event.id, flatten(event.message.empty() ? event.xml : event.message))
+				);
+			draft.promote(Cause::Scm);
+		}
 	}
 
 	// --- Defender log -------------------------------------------------------
-	bool defender_blocked = false;
-	for (const auto& event : evidence.defender_events)
-		if (!evidence.install_path.empty() && (event.message.contains(evidence.install_path) || event.xml.contains(evidence.install_path)))
-			defender_blocked = true;
-
-	// Only Defender events that mention our install path count as a block; any
-	// other record stays a warning in the list.
-	if (evidence.defender_events.empty())
+	void addDefenderChecks(ReportDraft& draft, const CollectedEvidence& evidence)
 	{
-		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_defender_empty"));
-	}
-	else
-	{
-		add_check(
-			defender_blocked ? DiagnosticCheck::Level::Failed : DiagnosticCheck::Level::Warning,
-			utils::format(localized("str_diag_check_defender_found"), evidence.defender_events.size())
-		);
+		bool defender_blocked = false;
 		for (const auto& event : evidence.defender_events)
-			add_check(
-				DiagnosticCheck::Level::Warning,
-				utils::format(localized("str_diag_check_event"), event.id, flatten(event.message.empty() ? event.xml : event.message))
-			);
+			if (!evidence.install_path.empty() && (event.message.contains(evidence.install_path) || event.xml.contains(evidence.install_path)))
+				defender_blocked = true;
 
-		if (defender_blocked)
+		// Only Defender events that mention our install path count as a block; any
+		// other record stays a warning in the list.
+		if (evidence.defender_events.empty())
 		{
-			add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_defender_blocked"));
-			promote(Cause::Antivirus);
+			draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_defender_empty"));
+		}
+		else
+		{
+			draft.addCheck(
+				defender_blocked ? DiagnosticCheck::Level::Failed : DiagnosticCheck::Level::Warning,
+				utils::format(localized("str_diag_check_defender_found"), evidence.defender_events.size())
+			);
+			for (const auto& event : evidence.defender_events)
+				draft.addCheck(
+					DiagnosticCheck::Level::Warning,
+					utils::format(localized("str_diag_check_event"), event.id, flatten(event.message.empty() ? event.xml : event.message))
+				);
+
+			if (defender_blocked)
+			{
+				draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_defender_blocked"));
+				draft.promote(Cause::Antivirus);
+			}
 		}
 	}
 
 	// --- Files --------------------------------------------------------------
-	if (evidence.binary_exists)
-		add_check(DiagnosticCheck::Level::Ok, utils::format(localized("str_diag_check_binary_exists"), failure.binary_path));
-	else
-		add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_binary_missing"), failure.binary_path));
-
-	if (evidence.missing_files.empty())
-		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_files_ok"));
-	else
-		add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_files_missing"), join(evidence.missing_files, ", ")));
-
-	if (evidence.binary_blocked || !evidence.blocked_files.empty())
+	void addFileChecks(ReportDraft& draft, const ServiceFailure& failure, const CollectedEvidence& evidence)
 	{
-		std::vector<std::string> blocked = evidence.blocked_files;
-		if (evidence.binary_blocked)
-			blocked.insert(blocked.begin(), failure.binary_path);
-		add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_blocked"), join(blocked, ", ")));
-	}
-
-	if (evidence.windivert_checked)
-	{
-		if (evidence.windivert_dll_exists && evidence.windivert_sys_exists)
-			add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_windivert_ok"));
-		else if (!evidence.windivert_dll_exists)
-			add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_windivert_missing"), "WinDivert.dll"));
+		if (evidence.binary_exists)
+			draft.addCheck(DiagnosticCheck::Level::Ok, utils::format(localized("str_diag_check_binary_exists"), failure.binary_path));
 		else
-			add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_windivert_missing"), "WinDivert64.sys"));
+			draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_binary_missing"), failure.binary_path));
+
+		if (evidence.missing_files.empty())
+			draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_files_ok"));
+		else
+			draft.addCheck(
+				DiagnosticCheck::Level::Failed,
+				utils::format(localized("str_diag_check_files_missing"), join(evidence.missing_files, ", "))
+			);
+
+		if (evidence.binary_blocked || !evidence.blocked_files.empty())
+		{
+			std::vector<std::string> blocked = evidence.blocked_files;
+			if (evidence.binary_blocked)
+				blocked.insert(blocked.begin(), failure.binary_path);
+			draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_blocked"), join(blocked, ", ")));
+		}
+
+		if (evidence.windivert_checked)
+		{
+			if (evidence.windivert_dll_exists && evidence.windivert_sys_exists)
+				draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_windivert_ok"));
+			else if (!evidence.windivert_dll_exists)
+				draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_windivert_missing"), "WinDivert.dll"));
+			else
+				draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_windivert_missing"), "WinDivert64.sys"));
+		}
+
+		draft.addCheck(
+			evidence.log_dir_writable ? DiagnosticCheck::Level::Ok : DiagnosticCheck::Level::Failed,
+			evidence.log_dir_writable ? localized("str_diag_check_log_dir_ok")
+									  : utils::format(localized("str_diag_check_log_dir_fail"), evidence.log_dir)
+		);
+
+		// Losing the service binary, its WinDivert files or a quarantine marker is
+		// the classic antivirus signature: the file was there, now it is not.
+		const bool windivert_lost = evidence.windivert_checked && (!evidence.windivert_dll_exists || !evidence.windivert_sys_exists);
+		if (isFileGone(evidence) || evidence.binary_blocked || !evidence.blocked_files.empty() || windivert_lost)
+			draft.promote(Cause::Antivirus);
 	}
-
-	add_check(
-		evidence.log_dir_writable ? DiagnosticCheck::Level::Ok : DiagnosticCheck::Level::Failed,
-		evidence.log_dir_writable ? localized("str_diag_check_log_dir_ok") : utils::format(localized("str_diag_check_log_dir_fail"), evidence.log_dir)
-	);
-
-	// Losing the service binary, its WinDivert files or a quarantine marker is
-	// the classic antivirus signature: the file was there, now it is not.
-	const bool windivert_lost = evidence.windivert_checked && (!evidence.windivert_dll_exists || !evidence.windivert_sys_exists);
-	if (file_gone || evidence.binary_blocked || !evidence.blocked_files.empty() || windivert_lost)
-		promote(Cause::Antivirus);
 
 	// --- Registration and driver -------------------------------------------
-	// A registration left pending deletion (a botched uninstall) is the
-	// strongest structural blocker: the SCM refuses the start with 1072 and
-	// refuses every change of the registration, so the user cannot do anything
-	// from services.msc. Only letting the deletion finish helps.
-	if (failure.win32_error == c_error_service_marked_for_delete)
+	void addRegistrationChecks(ReportDraft& draft, const ServiceFailure& failure, const CollectedEvidence& evidence)
 	{
-		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_delete_pending"));
-		promote(Cause::DeletePending);
+		// A registration left pending deletion (a botched uninstall) is the
+		// strongest structural blocker: the SCM refuses the start with 1072 and
+		// refuses every change of the registration, so the user cannot do anything
+		// from services.msc. Only letting the deletion finish helps.
+		if (failure.win32_error == c_error_service_marked_for_delete)
+		{
+			draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_delete_pending"));
+			draft.promote(Cause::DeletePending);
+		}
+
+		// A disabled service is a hard blocker, and two things can prove it: the
+		// live start type, or the SCM's own refusal with ERROR_SERVICE_DISABLED.
+		// The error is what remains after our own repair: the start path re-asserts
+		// SERVICE_AUTO_START before retrying, so by report time the registration
+		// can read healthy while the start that failed was refused for being
+		// disabled.
+		if (evidence.registration_known && evidence.start_type == SERVICE_DISABLED)
+		{
+			draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_disabled"));
+			draft.promote(Cause::Disabled);
+		}
+		else if (failure.win32_error == c_error_service_disabled)
+		{
+			draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_disabled_error"));
+			draft.promote(Cause::Disabled);
+		}
+
+		// The SCM could not find the service image at start (ERROR_FILE_NOT_FOUND):
+		// the registered binary is missing or the path no longer resolves. Only when
+		// our own file check still sees the binary - when it is really gone, the
+		// Antivirus cause above already owns the verdict with better advice.
+		if (failure.stage == ServiceFailure::Stage::Start && failure.win32_error == c_error_file_not_found && !isFileGone(evidence))
+		{
+			draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_image_missing"));
+			draft.promote(Cause::ImageMissing);
+		}
+
+		if (evidence.registration_known)
+		{
+			if (!evidence.expected_binary.empty() && iContains(evidence.registered_command, evidence.expected_binary))
+			{
+				draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_registration_ok"));
+			}
+			else
+			{
+				draft.addCheck(
+					DiagnosticCheck::Level::Failed,
+					utils::format(localized("str_diag_check_registration_mismatch"), flatten(evidence.registered_command))
+				);
+				draft.promote(Cause::Registration);
+			}
+		}
 	}
 
-	// A disabled service is a hard blocker, and two things can prove it: the
-	// live start type, or the SCM's own refusal with ERROR_SERVICE_DISABLED.
-	// The error is what remains after our own repair: the start path re-asserts
-	// SERVICE_AUTO_START before retrying, so by report time the registration
-	// can read healthy while the start that failed was refused for being
-	// disabled.
-	if (evidence.registration_known && evidence.start_type == SERVICE_DISABLED)
+	void addDriverChecks(ReportDraft& draft, const CollectedEvidence& evidence)
 	{
-		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_disabled"));
-		promote(Cause::Disabled);
-	}
-	else if (failure.win32_error == c_error_service_disabled)
-	{
-		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_disabled_error"));
-		promote(Cause::Disabled);
-	}
-
-	// The SCM could not find the service image at start (ERROR_FILE_NOT_FOUND):
-	// the registered binary is missing or the path no longer resolves. Only when
-	// our own file check still sees the binary - when it is really gone, the
-	// Antivirus cause above already owns the verdict with better advice.
-	if (failure.stage == ServiceFailure::Stage::Start && failure.win32_error == c_error_file_not_found && !file_gone)
-	{
-		add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_service_image_missing"));
-		promote(Cause::ImageMissing);
-	}
-
-	if (evidence.registration_known)
-	{
-		if (!evidence.expected_binary.empty() && iContains(evidence.registered_command, evidence.expected_binary))
+		if (evidence.windivert_checked)
 		{
-			add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_registration_ok"));
-		}
-		else
-		{
-			add_check(
-				DiagnosticCheck::Level::Failed,
-				utils::format(localized("str_diag_check_registration_mismatch"), flatten(evidence.registered_command))
-			);
-			promote(Cause::Registration);
-		}
-	}
-
-	if (evidence.windivert_checked)
-	{
-		if (evidence.windivert_driver_foreign)
-		{
-			add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_driver_foreign"), evidence.windivert_driver_path));
-			promote(Cause::Driver);
-		}
-		else if (evidence.windivert_driver_running)
-			add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_driver_ok"));
-		else if (evidence.windivert_driver_known)
-		{
-			add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_driver_stopped"));
-			promote(Cause::Driver);
-		}
-		else
-		{
-			add_check(DiagnosticCheck::Level::Failed, localized("str_diag_check_driver_absent"));
-			promote(Cause::Driver);
+			if (evidence.windivert_driver_foreign)
+			{
+				draft.addCheck(
+					DiagnosticCheck::Level::Failed,
+					utils::format(localized("str_diag_check_driver_foreign"), evidence.windivert_driver_path)
+				);
+				draft.promote(Cause::Driver);
+			}
+			else if (evidence.windivert_driver_running)
+				draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_driver_ok"));
+			else if (evidence.windivert_driver_known)
+			{
+				draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_driver_stopped"));
+				draft.promote(Cause::Driver);
+			}
+			else
+			{
+				draft.addCheck(DiagnosticCheck::Level::Failed, localized("str_diag_check_driver_absent"));
+				draft.promote(Cause::Driver);
+			}
 		}
 	}
 
 	// --- Environment --------------------------------------------------------
-	if (evidence.conflicting_processes.empty())
-		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_no_conflicts"));
-	else
+	void addEnvironmentChecks(ReportDraft& draft, const CollectedEvidence& evidence)
 	{
-		add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_conflicts"), join(evidence.conflicting_processes, ", ")));
-		promote(Cause::Conflict);
-	}
+		if (evidence.conflicting_processes.empty())
+			draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_no_conflicts"));
+		else
+		{
+			draft.addCheck(
+				DiagnosticCheck::Level::Failed,
+				utils::format(localized("str_diag_check_conflicts"), join(evidence.conflicting_processes, ", "))
+			);
+			draft.promote(Cause::Conflict);
+		}
 
-	add_check(
-		evidence.elevated ? DiagnosticCheck::Level::Ok : DiagnosticCheck::Level::Failed,
-		evidence.elevated ? localized("str_diag_check_elevated_ok") : localized("str_diag_check_elevated_fail")
-	);
-	if (!evidence.elevated)
-		promote(Cause::Rights);
+		draft.addCheck(
+			evidence.elevated ? DiagnosticCheck::Level::Ok : DiagnosticCheck::Level::Failed,
+			evidence.elevated ? localized("str_diag_check_elevated_ok") : localized("str_diag_check_elevated_fail")
+		);
+		if (!evidence.elevated)
+			draft.promote(Cause::Rights);
 
-	if (evidence.path_issues.empty())
-		add_check(DiagnosticCheck::Level::Ok, localized("str_diag_check_path_ok"));
-	else
-	{
-		add_check(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_path_issue"), join(evidence.path_issues, ", ")));
-		promote(Cause::Path);
+		if (evidence.path_issues.empty())
+			draft.addCheck(DiagnosticCheck::Level::Ok, localized("str_diag_check_path_ok"));
+		else
+		{
+			draft.addCheck(DiagnosticCheck::Level::Failed, utils::format(localized("str_diag_check_path_issue"), join(evidence.path_issues, ", ")));
+			draft.promote(Cause::Path);
+		}
 	}
 
 	// --- Verdict, summary and recommendations ------------------------------
-	const std::string conflict_names = join(evidence.conflicting_processes, ", ");
-	const std::string path_issues	 = join(evidence.path_issues, ", ");
-
-	report.summary = utils::format(
-		localized("str_diag_summary_failure"),
-		failure.service_name,
-		stageText(failure.stage),
-		hex(failure.win32_error),
-		hex(failure.win32_exit_code),
-		failure.lived_ms
-	);
-
-	switch (cause)
+	void applyVerdict(ReportDraft& draft, const ServiceFailure& failure, const CollectedEvidence& evidence)
 	{
-	case Cause::Probe:
-		if (evidence.probe_timed_out || evidence.probe_exit_code == 0)
+		const std::string conflict_names = join(evidence.conflicting_processes, ", ");
+		const std::string path_issues	 = join(evidence.path_issues, ", ");
+		const std::string probe_output	 = clip(probeFullText(evidence), 400);
+
+		draft.report.summary = utils::format(
+			localized("str_diag_summary_failure"),
+			failure.service_name,
+			stageText(failure.stage),
+			hex(failure.win32_error),
+			hex(failure.win32_exit_code),
+			failure.lived_ms
+		);
+
+		switch (draft.cause)
 		{
-			report.verdict	= localized("str_diag_verdict_probe_ok");
-			report.summary += "\n\n" + localized("str_diag_summary_probe_ok");
-			add_recommendation(localized("str_diag_rec_probe_ok_1"));
-			add_recommendation(localized("str_diag_rec_probe_ok_2"));
-		}
-		else
-		{
-			report.verdict	= utils::format(localized("str_diag_verdict_probe_exit"), hex(evidence.probe_exit_code));
-			report.summary += "\n\n" + utils::format(localized("str_diag_summary_probe_exit"), hex(evidence.probe_exit_code));
-			report.summary += "\n"
-							+ (probe_output.empty() ? localized("str_diag_summary_probe_no_output")
-													: utils::format(localized("str_diag_summary_probe_output"), probe_output));
-			add_recommendation(localized("str_diag_rec_probe_1"));
-			add_recommendation(localized("str_diag_rec_probe_2"));
-		}
-		break;
+		case Cause::Probe:
+			if (evidence.probe_timed_out || evidence.probe_exit_code == 0)
+			{
+				draft.report.verdict  = localized("str_diag_verdict_probe_ok");
+				draft.report.summary += "\n\n" + localized("str_diag_summary_probe_ok");
+				draft.addRecommendation(localized("str_diag_rec_probe_ok_1"));
+				draft.addRecommendation(localized("str_diag_rec_probe_ok_2"));
+			}
+			else
+			{
+				draft.report.verdict  = utils::format(localized("str_diag_verdict_probe_exit"), hex(evidence.probe_exit_code));
+				draft.report.summary += "\n\n" + utils::format(localized("str_diag_summary_probe_exit"), hex(evidence.probe_exit_code));
+				draft.report.summary += "\n"
+									  + (probe_output.empty() ? localized("str_diag_summary_probe_no_output")
+															  : utils::format(localized("str_diag_summary_probe_output"), probe_output));
+				draft.addRecommendation(localized("str_diag_rec_probe_1"));
+				draft.addRecommendation(localized("str_diag_rec_probe_2"));
+			}
+			break;
 
-	case Cause::Scm:
-		report.verdict	= localized("str_diag_verdict_scm");
-		report.summary += "\n\n" + localized("str_diag_summary_scm");
-		add_recommendation(localized("str_diag_rec_scm_1"));
-		add_recommendation(localized("str_diag_rec_scm_2"));
-		break;
+		case Cause::Scm:
+			draft.report.verdict  = localized("str_diag_verdict_scm");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_scm");
+			draft.addRecommendation(localized("str_diag_rec_scm_1"));
+			draft.addRecommendation(localized("str_diag_rec_scm_2"));
+			break;
 
-	case Cause::ExitCode:
-		report.verdict = utils::format(localized("str_diag_verdict_exit_code"), hex(failure.win32_exit_code), codeText(failure.win32_exit_code));
-		report.summary +=
-			"\n\n" + utils::format(localized("str_diag_summary_exit_code"), hex(failure.win32_exit_code), codeText(failure.win32_exit_code));
-		add_recommendation(localized("str_diag_rec_exit_1"));
-		add_recommendation(localized("str_diag_rec_exit_2"));
-		break;
+		case Cause::ExitCode:
+			draft.report.verdict =
+				utils::format(localized("str_diag_verdict_exit_code"), hex(failure.win32_exit_code), codeText(failure.win32_exit_code));
+			draft.report.summary +=
+				"\n\n" + utils::format(localized("str_diag_summary_exit_code"), hex(failure.win32_exit_code), codeText(failure.win32_exit_code));
+			draft.addRecommendation(localized("str_diag_rec_exit_1"));
+			draft.addRecommendation(localized("str_diag_rec_exit_2"));
+			break;
 
-	case Cause::Antivirus:
-		report.verdict	= localized("str_diag_verdict_antivirus");
-		report.summary += "\n\n" + localized("str_diag_summary_antivirus");
-		add_recommendation(localized("str_diag_rec_antivirus_1"));
-		add_recommendation(utils::format(localized("str_diag_rec_antivirus_2"), evidence.install_path));
-		add_recommendation(localized("str_diag_rec_antivirus_3"));
-		add_recommendation(localized("str_diag_rec_antivirus_4"));
-		add_recommendation(localized("str_diag_rec_antivirus_5"));
-		break;
+		case Cause::Antivirus:
+			draft.report.verdict  = localized("str_diag_verdict_antivirus");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_antivirus");
+			draft.addRecommendation(localized("str_diag_rec_antivirus_1"));
+			draft.addRecommendation(utils::format(localized("str_diag_rec_antivirus_2"), evidence.install_path));
+			draft.addRecommendation(localized("str_diag_rec_antivirus_3"));
+			draft.addRecommendation(localized("str_diag_rec_antivirus_4"));
+			draft.addRecommendation(localized("str_diag_rec_antivirus_5"));
+			break;
 
-	case Cause::DeletePending:
-		report.verdict	= localized("str_diag_verdict_delete_pending");
-		report.summary += "\n\n" + localized("str_diag_summary_delete_pending");
-		add_recommendation(localized("str_diag_rec_delete_pending_1"));
-		add_recommendation(utils::format(localized("str_diag_rec_delete_pending_2"), failure.service_name));
-		break;
+		case Cause::DeletePending:
+			draft.report.verdict  = localized("str_diag_verdict_delete_pending");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_delete_pending");
+			draft.addRecommendation(localized("str_diag_rec_delete_pending_1"));
+			draft.addRecommendation(utils::format(localized("str_diag_rec_delete_pending_2"), failure.service_name));
+			break;
 
-	case Cause::Disabled:
-		report.verdict	= localized("str_diag_verdict_disabled");
-		report.summary += "\n\n" + localized("str_diag_summary_disabled");
-		add_recommendation(localized("str_diag_rec_disabled_1"));
-		break;
+		case Cause::Disabled:
+			draft.report.verdict  = localized("str_diag_verdict_disabled");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_disabled");
+			draft.addRecommendation(localized("str_diag_rec_disabled_1"));
+			break;
 
-	case Cause::ImageMissing:
-		report.verdict	= localized("str_diag_verdict_image_missing");
-		report.summary += "\n\n" + localized("str_diag_summary_image_missing");
-		add_recommendation(utils::format(localized("str_diag_rec_image_missing_1"), failure.binary_path));
-		add_recommendation(localized("str_diag_rec_image_missing_2"));
-		add_recommendation(localized("str_diag_rec_image_missing_3"));
-		break;
+		case Cause::ImageMissing:
+			draft.report.verdict  = localized("str_diag_verdict_image_missing");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_image_missing");
+			draft.addRecommendation(utils::format(localized("str_diag_rec_image_missing_1"), failure.binary_path));
+			draft.addRecommendation(localized("str_diag_rec_image_missing_2"));
+			draft.addRecommendation(localized("str_diag_rec_image_missing_3"));
+			break;
 
-	case Cause::Registration:
-		report.verdict	= localized("str_diag_verdict_registration");
-		report.summary += "\n\n" + utils::format(localized("str_diag_summary_registration"), clip(evidence.registered_command, 300));
-		add_recommendation(localized("str_diag_rec_registration_1"));
-		add_recommendation(localized("str_diag_rec_registration_2"));
-		break;
+		case Cause::Registration:
+			draft.report.verdict  = localized("str_diag_verdict_registration");
+			draft.report.summary += "\n\n" + utils::format(localized("str_diag_summary_registration"), clip(evidence.registered_command, 300));
+			draft.addRecommendation(localized("str_diag_rec_registration_1"));
+			draft.addRecommendation(localized("str_diag_rec_registration_2"));
+			break;
 
-	case Cause::Driver:
-		// A driver registered outside our folder belongs to another build: the
-		// engine cannot open it, and the cure is to unload it, not to reinstall
-		// ours.
-		if (evidence.windivert_driver_foreign)
-		{
-			report.verdict	= utils::format(localized("str_diag_verdict_driver_foreign"), evidence.windivert_driver_path);
-			report.summary += "\n\n" + utils::format(localized("str_diag_summary_driver_foreign"), evidence.windivert_driver_path);
-			add_recommendation(localized("str_diag_rec_driver_foreign_1"));
-			add_recommendation(localized("str_diag_rec_driver_foreign_2"));
+		case Cause::Driver:
+			// A driver registered outside our folder belongs to another build: the
+			// engine cannot open it, and the cure is to unload it, not to reinstall
+			// ours.
+			if (evidence.windivert_driver_foreign)
+			{
+				draft.report.verdict  = utils::format(localized("str_diag_verdict_driver_foreign"), evidence.windivert_driver_path);
+				draft.report.summary += "\n\n" + utils::format(localized("str_diag_summary_driver_foreign"), evidence.windivert_driver_path);
+				draft.addRecommendation(localized("str_diag_rec_driver_foreign_1"));
+				draft.addRecommendation(localized("str_diag_rec_driver_foreign_2"));
+				break;
+			}
+
+			draft.report.verdict  = localized("str_diag_verdict_driver");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_driver");
+			draft.addRecommendation(localized("str_diag_rec_driver_1"));
+			draft.addRecommendation(localized("str_diag_rec_driver_2"));
+			break;
+
+		case Cause::Conflict:
+			draft.report.verdict  = utils::format(localized("str_diag_verdict_conflict"), conflict_names);
+			draft.report.summary += "\n\n" + utils::format(localized("str_diag_summary_conflict"), conflict_names);
+			draft.addRecommendation(utils::format(localized("str_diag_rec_conflict_1"), conflict_names));
+			draft.addRecommendation(localized("str_diag_rec_conflict_2"));
+			break;
+
+		case Cause::Rights:
+			draft.report.verdict  = localized("str_diag_verdict_rights");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_rights");
+			draft.addRecommendation(localized("str_diag_rec_rights_1"));
+			break;
+
+		case Cause::Path:
+			draft.report.verdict  = localized("str_diag_verdict_path");
+			draft.report.summary += "\n\n" + utils::format(localized("str_diag_summary_path"), path_issues);
+			draft.addRecommendation(localized("str_diag_rec_path_1"));
+			draft.addRecommendation(localized("str_diag_rec_path_2"));
+			break;
+
+		case Cause::None:
+			draft.report.verdict  = localized("str_diag_verdict_unknown");
+			draft.report.summary += "\n\n" + localized("str_diag_summary_unknown");
+			draft.addRecommendation(localized("str_diag_rec_unknown_1"));
+			draft.addRecommendation(localized("str_diag_rec_unknown_2"));
 			break;
 		}
-
-		report.verdict	= localized("str_diag_verdict_driver");
-		report.summary += "\n\n" + localized("str_diag_summary_driver");
-		add_recommendation(localized("str_diag_rec_driver_1"));
-		add_recommendation(localized("str_diag_rec_driver_2"));
-		break;
-
-	case Cause::Conflict:
-		report.verdict	= utils::format(localized("str_diag_verdict_conflict"), conflict_names);
-		report.summary += "\n\n" + utils::format(localized("str_diag_summary_conflict"), conflict_names);
-		add_recommendation(utils::format(localized("str_diag_rec_conflict_1"), conflict_names));
-		add_recommendation(localized("str_diag_rec_conflict_2"));
-		break;
-
-	case Cause::Rights:
-		report.verdict	= localized("str_diag_verdict_rights");
-		report.summary += "\n\n" + localized("str_diag_summary_rights");
-		add_recommendation(localized("str_diag_rec_rights_1"));
-		break;
-
-	case Cause::Path:
-		report.verdict	= localized("str_diag_verdict_path");
-		report.summary += "\n\n" + utils::format(localized("str_diag_summary_path"), path_issues);
-		add_recommendation(localized("str_diag_rec_path_1"));
-		add_recommendation(localized("str_diag_rec_path_2"));
-		break;
-
-	case Cause::None:
-		report.verdict	= localized("str_diag_verdict_unknown");
-		report.summary += "\n\n" + localized("str_diag_summary_unknown");
-		add_recommendation(localized("str_diag_rec_unknown_1"));
-		add_recommendation(localized("str_diag_rec_unknown_2"));
-		break;
 	}
+}	 // namespace
 
-	return report;
+DiagnosticReport buildReport(const ServiceFailure& failure, const CollectedEvidence& evidence)
+{
+	ReportDraft draft;
+	draft.report.service = failure.service_name;
+
+	appendRawFacts(draft.report, failure, evidence);
+	addCodeChecks(draft, failure);
+	addProbeChecks(draft, evidence);
+	addEngineLogCheck(draft, evidence);
+	addScmChecks(draft, evidence);
+	addDefenderChecks(draft, evidence);
+	addFileChecks(draft, failure, evidence);
+	addRegistrationChecks(draft, failure, evidence);
+	addDriverChecks(draft, evidence);
+	addEnvironmentChecks(draft, evidence);
+	applyVerdict(draft, failure, evidence);
+
+	return std::move(draft.report);
 }
 
 namespace
@@ -1152,7 +1189,7 @@ namespace
 
 				// The path is what tells the user which copy to remove: a process
 				// that got this far lives outside our own install folder.
-				const std::string label = full.empty() ? display : std::format("{} ({})", display, full);
+				const std::string label = std::format("{} ({})", display, full);
 
 				if (!std::ranges::contains(evidence.conflicting_processes, label))
 					evidence.conflicting_processes.push_back(label);

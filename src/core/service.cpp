@@ -222,6 +222,31 @@ bool Service::_open(bool report_failure)
 	return false;
 }
 
+// Re-asserts the start type the app always creates its services with: a
+// leftover "disabled" (set by a cleaner or by hand) would otherwise silently
+// block every StartService with ERROR_SERVICE_DISABLED. On failure stores the
+// ChangeServiceConfigW error in error and returns false.
+bool Service::_reassertAutoStart(DWORD& error)
+{
+	if (ChangeServiceConfigW(
+			_sc.get(),
+			SERVICE_NO_CHANGE,
+			SERVICE_AUTO_START,
+			SERVICE_NO_CHANGE,
+			nullptr,
+			nullptr,
+			nullptr,
+			nullptr,
+			nullptr,
+			nullptr,
+			nullptr
+		))
+		return true;
+
+	error = GetLastError();
+	return false;
+}
+
 void Service::open()
 {
 	(void)_open(true);
@@ -318,27 +343,12 @@ void Service::create()
 		if (_sc)
 		{
 			// CreateServiceW did not touch an existing registration: re-assert the
-			// start type the app always creates it with. A leftover "disabled"
-			// (set by a cleaner or by hand) would otherwise silently block every
-			// StartService with ERROR_SERVICE_DISABLED. The result is logged:
+			// start type the app always creates it with. The result is logged:
 			// when the heal fails (a denied ACL, a service manager that keeps
 			// re-disabling it) the start path then reports the real error instead
 			// of a bare 1058.
-			if (!ChangeServiceConfigW(
-					_sc.get(),
-					SERVICE_NO_CHANGE,
-					SERVICE_AUTO_START,
-					SERVICE_NO_CHANGE,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr
-				))
+			if (DWORD heal_error = 0; !_reassertAutoStart(heal_error))
 			{
-				const DWORD heal_error = GetLastError();
 				Debug::warning(
 					"Service [{}] is registered but disabled, and the start type could not be re-enabled: {} ({}).",
 					_name,
@@ -418,22 +428,8 @@ void Service::start(std::function<bool()> is_paused)
 		{
 			++heal_attempts;
 
-			if (!ChangeServiceConfigW(
-					_sc.get(),
-					SERVICE_NO_CHANGE,
-					SERVICE_AUTO_START,
-					SERVICE_NO_CHANGE,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr,
-					nullptr
-				))
+			if (DWORD heal_error = 0; !_reassertAutoStart(heal_error))
 			{
-				const DWORD heal_error = GetLastError();
-
 				_recordFailure(ServiceFailure::Stage::Start, heal_error);
 				InputConsole::textError(Localization::Str{ "str_error_start_service_disabled" }(), _name);
 				return;
