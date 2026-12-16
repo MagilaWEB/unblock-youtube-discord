@@ -13,6 +13,11 @@ include(GetUnblockVersion)
 
 project(unblock_cpp LANGUAGES C CXX VERSION ${UNBLOCK_VERSION_TRIPLET})
 
+# A VS/clang update invalidates clang module caches (*.pcm) without touching
+# sources; wipe them on configure when the toolchain changes so an IDE
+# "Delete Cache and Reconfigure" heals the build by itself.
+include(ResetStaleModuleCaches)
+
 # Static MSVC runtime (/MT): the CRT is embedded into the binaries, so there is
 # no dependency on the system msvcp140.dll / vcruntime140*.dll. An outdated
 # redist on a user's machine made the first std::mutex lock crash (issue #98);
