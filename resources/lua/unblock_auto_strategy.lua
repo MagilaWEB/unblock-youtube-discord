@@ -27,8 +27,14 @@
 --      семействам (googlevideo) это не достаётся: у них выбором владеет замер
 --      скорости, а удачное окно на direct доказывает только то, что шейпер
 --      пропустил первый бурст.
---   2. TCP: вердикты по пакетам — ретрансмиссия до первых данных, RST в
---      начале рукопожатия и DPI-redirect (http_reply 302/307). Ретрансмиссия
+--   2. TCP: стратегия привязывается к соединению (crec.nstrategy): смена
+--      записи хоста не меняет вердикты и инстансы уже открытых потоков, а
+--      старый поток после переключения помечается detached и больше не судится
+--      (stateful-инстансы вроде wssize_fixer при этом доигрывают свою
+--      стратегию до конца соединения). Вердикты по пакетам — ретрансмиссия до
+--      первых данных, RST в начале рукопожатия и DPI-redirect (http_reply
+--      302/307). RST шлётся только в момент реального переключения, а не на
+--      каждый ретрансмит, и с правильным ifout интерфейса. Ретрансмиссия
 --      судится только до ответа сервера (crec.handshake_ok): на живом
 --      соединении это обычная потеря, а не перерезанный DPI путь — голосовые
 --      и API-потоки до гейта в 4096 байт серверных данных не доходят никогда,
@@ -40,7 +46,9 @@
 --      скорости и на TLS, и на QUIC (п. 5), а обычный TCP (API, long-poll) —
 --      нет, он низкоскоростной по природе. Одно соединение докладывает
 --      провал не чаще раза в 2 секунды, счётчик fails сбрасывается по времени
---      (time) или настоящим успехом.
+--      (time), настоящим успехом или свежим подтверждением другого потока
+--      (окно c_success_guard защищает рабочую стратегию от серии неудачных
+--      новых соединений).
 --   3. Положительный вердикт — входящий tls_server_hello/http_reply плюс
 --      прикладные данные после запроса (app_seen). Само рукопожатие ответом не
 --      считается: сервер пожал руку и замолчал — соединение не подтверждается,
@@ -60,9 +68,24 @@
 --      Никогда не подтверждавшиеся начинают с нуля и стоят внизу, так что
 --      «вниз по рейтингу вплоть до ни разу не успешных» выходит само. Провал
 --      на одном хосте штрафует план только когда провалились 2 разных хоста —
---      одиночный кривой SNI не роняет стратегию всем.
---      Работающая стратегия — не финал: у потоковых свежий замер скорости выше
---      текущего в 1.3 раза уводит запись на него (auto_upgrade_strategy).
+--      одиночный кривой SNI не роняет стратегию всем. Провал не клампится в
+--      ноль, а уходит в минус (до c_score_floor) и так же затухает, чтобы
+--      провалившиеся стратегии не возвращались вровень с непробованными.
+--      Подтверждения рейтингуются не чаще раза в c_confirm_cooldown на пару
+--      хост+стратегия, потоковое соединение подтверждается тремя хорошими
+--      окнами подряд; THROTTLE дополнительно штрафует стратегию сильнее и
+--      сбрасывает её скорость и last_good.
+--      Работающая стратегия — не финал: у потоковых свежий замер скорости
+--      доступной (не tried) стратегии выше текущего в 1.3 раза уводит запись
+--      на неё (auto_upgrade_strategy), не чаще раза в c_upgrade_cooldown;
+--      старое соединение при этом остаётся на своей привязанной стратегии.
+--      После c_handshake_sweep_cap подряд провалов рукопожатия (только если
+--      хост уже подтверждался или уже прошёл полный круг: новому хосту даётся
+--      один полный свип, чтобы найти поздние стратегии 19/22/23) перебор
+--      останавливается, запись паркуется на лучшей из оставшихся и уходит на
+--      паузу с сохранением tried. Для ни разу не подтверждавшихся хостов пауза
+--      растёт экспоненциально до c_dead_pause_max, так что мёртвый endpoint не
+--      гоняет 38 стратегий каждую минуту.
 --      Полный перебор без успеха паркует запись на лучшем по лестнице и
 --      помечает EXHAUSTED (TCP) с кулдауном time секунд.
 --   4. host_name неизвестен (чистый IP helper проверить не может): та же
@@ -155,11 +178,11 @@
 --                    запрос нет, а скорость на 200 КБ тут не померить.
 --                    Запрос, который просто держат (long-poll), не
 --                    переспрашивается — он подтверждён — и под правило
---                    не попадает. Отдельно: после запроса нет прикладных
---                    данных 2 × N секунд — один вердикт на соединение, и такое
---                    соединение не подтверждается (app_seen), поэтому серия
---                    провалов не обнуляется; long-poll, получивший заголовки,
---                    уже app_seen и под это правило не попадает. Для direct
+--                    не попадает: ветка без прикладных данных теперь явно
+--                    требует crec.tcp_stalled (ретрансмиссию). Отдельно:
+--                    после запроса нет прикладных данных 2 × N секунд ветеран
+--                    без ретрансмиссии тоже не судится; получивший заголовки
+--                    long-poll уже app_seen. Для direct
 --                    два вердикта SILENCE TCP за окно time — немедленный уход:
 --                    успех между ними отдельный счётчик не обнуляет, а
 --                    direct_ok снимается. У desync обычный порог fails
@@ -378,11 +401,12 @@ function auto_conn_record(desync)
 end
 
 -- Strategy name of the given per-protocol record.
-function auto_strategy_name(rec)
-    if rec.nstrategy == 0 then
+function auto_strategy_name(rec, n)
+    n = n or rec.nstrategy
+    if n == 0 then
         return "direct"
     end
-    return "strategy_" .. rec.nstrategy
+    return "strategy_" .. n
 end
 
 -- Log-only label of a strategy with its current weight: the decayed score of
@@ -406,6 +430,18 @@ function auto_strategy_label(is_udp, askey, n, now)
     return string.format("strategy_%d(w=%.2f)", n, s)
 end
 
+-- Anti-churn limits for the adaptive ladder.
+local c_confirm_cooldown = 30
+local c_success_guard = 12
+local c_handshake_sweep_cap = 4
+local c_throttle_penalty = 4
+local c_score_floor = -10
+local c_dead_pause_min = 120
+local c_dead_pause_max = 1800
+local c_good_windows = 3
+local c_upgrade_cooldown = 60
+local c_udp_confirm_log_cooldown = 60
+
 -- Per-record fails counter. A connection may report a failure at most once
 -- per 2 seconds (crec.failure_time): a single stuck handshake produces a
 -- train of retransmissions and must not burn the whole threshold in one RTO,
@@ -420,6 +456,12 @@ function auto_check_fails(rec, arg, crec, fast)
     end
 
     local now = os.time()
+    -- Fresh success on another connection protects a working strategy from a
+    -- burst of failed new connections. Decisive failures (throttle collapse,
+    -- direct stall) bypass the guard.
+    if not fast and rec.last_confirm and now - rec.last_confirm < c_success_guard then
+        return false
+    end
     if crec then
         if crec.failure_time and now - crec.failure_time < 2 then
             return false
@@ -478,6 +520,13 @@ end
 function auto_mark_success(hrec)
     hrec.fails = nil
     hrec.fails_time = nil
+    hrec.handshake_fails = nil
+    hrec.dead_pause = nil
+    hrec.t_pause_until = nil
+    hrec.t_exhausted = nil
+    hrec.tried = nil
+    hrec.ever_confirmed = true
+    hrec.last_confirm = os.time()
 end
 
 -- direct (strategy number 0) never reaches the rating: auto_rate_strategy keeps
@@ -485,8 +534,8 @@ end
 -- So the successful set of a host that answered on direct stays empty and the
 -- ladder walks it onto a desync it does not need (the trap described in
 -- auto_strategy_candidates). Remember the success here instead.
-function auto_mark_direct(rec)
-    if rec.nstrategy == 0 then
+function auto_mark_direct(rec, n)
+    if (n or rec.nstrategy) == 0 then
         rec.direct_ok = true
     end
 end
@@ -601,7 +650,7 @@ end
 
 -- Best known strategy of the host: the same ladder, used to park the host
 -- somewhere sane after a full sweep instead of dropping it to direct.
-function auto_best_strategy(rec, is_udp, askey, now)
+function auto_best_strategy(rec, is_udp, askey, now, skip_tried)
     now = now or os.time()
 
     local scores   = auto_strategy_score(is_udp, askey)
@@ -611,25 +660,65 @@ function auto_best_strategy(rec, is_udp, askey, now)
 
     local best, best_s, best_v, best_k = nil, -1, -1, -1
     for n in pairs(rec.strategy_set or {}) do
-        local s = auto_score_value(scores[n], now)
-        if not rec.stream then
-            s = s + c_coverage_bonus * math.log(1 + auto_strategy_host_count(coverage, n, now))
-        end
-        local v = auto_strategy_speed_value(speed, n, now)
-        local k = (last[n] and now - last[n] <= c_last_good_ttl) and 1 or 0
-        local better
-        if k ~= best_k then
-            better = k > best_k
-        elseif rec.stream then
-            better = v > best_v or (v == best_v and s > best_s)
-        else
-            better = s > best_s or (s == best_s and v > best_v)
-        end
-        if better then
-            best, best_s, best_v, best_k = n, s, v, k
+        if not (skip_tried and rec.tried and rec.tried[n]) then
+            local s = auto_score_value(scores[n], now)
+            if not rec.stream then
+                s = s + c_coverage_bonus * math.log(1 + auto_strategy_host_count(coverage, n, now))
+            end
+            local v = auto_strategy_speed_value(speed, n, now)
+            local k = (last[n] and now - last[n] <= c_last_good_ttl) and 1 or 0
+            local better
+            if k ~= best_k then
+                better = k > best_k
+            elseif rec.stream then
+                better = v > best_v or (v == best_v and s > best_s)
+            else
+                better = s > best_s or (s == best_s and v > best_v)
+            end
+            if better then
+                best, best_s, best_v, best_k = n, s, v, k
+            end
         end
     end
     return best
+end
+
+-- Reset a connection so it can adopt a newly switched strategy in place
+-- (long-lived non-streaming UDP flows: voice, WireGuard, game). TCP and
+-- streaming UDP connections are detached instead and keep their pinned one.
+local function auto_connection_reset(crec, n, epoch)
+    if not crec then
+        return
+    end
+    crec.t_peak = nil
+    crec.t_bad = nil
+    crec.t_good = nil
+    crec.t_window_start = nil
+    crec.t_window_base = nil
+    crec.t_window_bytes = nil
+    crec.t_client_base = nil
+    crec.t_client_window_bytes = nil
+    crec.rated_n = nil
+    crec.goodput_ok = nil
+    crec.udp_success = nil
+    crec.t_server = nil
+    crec.t_seen = nil
+    crec.t_silence = nil
+    crec.udp_silence_client = nil
+    crec.tcp_srv_seen = nil
+    crec.tcp_srv_time = nil
+    crec.tcp_stalled = nil
+    crec.tcp_client_pkts = nil
+    crec.tcp_quiet_windows = nil
+    crec.tcp_quiet_client = nil
+    crec.app_seen = nil
+    crec.app_req_srv = nil
+    crec.app_req_time = nil
+    crec.stall_verdict = nil
+    crec.hs_srv = nil
+    crec.nstrategy = n
+    crec.epoch = epoch
+    crec.detached = nil
 end
 
 -- Rotate to the next strategy for the record of the current protocol.
@@ -639,65 +728,76 @@ end
 -- direct signal to unblock. UDP never sends it: UDP exhaustion says
 -- nothing about TCP reachability of the host.
 function auto_do_switch(rec, is_udp, askey, reason, peer, dport, send_exhausted, crec)
-    -- An upgrade is not a failure: the host moves to a measurably faster
-    -- strategy while it works, so the strategy being left is not marked as
-    -- tried and does not poison the plan-wide failure scoreboard below. The
-    -- caller reports the move itself - it knows both ends of it.
-    local upgrade = (reason == "UPGRADE")
-    if not upgrade then
-        ULOG("WARNING",
-            "zapret:auto_strategy: FAIL " .. auto_strategy_label(is_udp, askey, rec.nstrategy) .. " " .. reason .. "->" ..
-                peer .. ":" .. dport)
-    end
+    ULOG("WARNING",
+        "zapret:auto_strategy: FAIL " .. auto_strategy_label(is_udp, askey, rec.nstrategy) .. " " .. reason .. "->" ..
+            peer .. ":" .. dport)
 
     local now = os.time()
-
-    -- The next strategy starts from a clean slate: the old connection's peak
-    -- would otherwise mark every ramp-up window as a collapse, and the old
-    -- rating would block rating the new strategy on this connection.
-    if crec then
-        crec.t_peak = nil
-        crec.t_bad = nil
-        crec.t_good = nil
-        crec.t_window_start = nil
-        crec.t_window_base = nil
-        crec.t_window_bytes = nil
-        crec.t_client_base = nil
-        crec.t_client_window_bytes = nil
-        crec.rated_n = nil
-        crec.goodput_ok = nil
-        crec.udp_success = nil
-        -- Silence state: the new strategy gets a full window before it can
-        -- be failed for silence, and the paused-flow guard starts over.
-        crec.t_server = nil
-        crec.t_seen = nil
-        crec.t_silence = nil
-        crec.udp_silence_client = nil
-        -- TCP stall window: the new strategy starts its own silence timer and
-        -- its own retransmission mark.
-        crec.tcp_srv_seen = nil
-        crec.tcp_srv_time = nil
-        crec.tcp_stalled = nil
-        crec.tcp_client_pkts = nil
-        crec.tcp_quiet_windows = nil
-        crec.tcp_quiet_client = nil
-        crec.app_seen = nil
-        crec.app_req_srv = nil
-        crec.app_req_time = nil
-        crec.stall_verdict = nil
-        crec.hs_srv = nil
-    end
+    local n = rec.nstrategy
+    local in_place = crec and is_udp and not rec.stream
 
     if not rec.tried then
         rec.tried = {}
     end
-    if rec.nstrategy and not upgrade then
+    if n then
         -- direct is marked tried as well: once it failed for this host the
         -- ladder walks on, and direct returns only after a pass resets the list
         -- or the host succeeds on something else. Number 0 is never rated and
         -- never penalizes the plan-wide score, so it only lives in rec.tried.
-        rec.tried[rec.nstrategy] = true
+        rec.tried[n] = true
         auto_strategy_note_failure(is_udp, askey, rec, peer, now)
+    end
+
+    local throttle = (reason == "THROTTLE" or reason == "THROTTLE-UDP")
+    if throttle and n and n ~= 0 then
+        -- A throttled strategy is bad until proven otherwise: a strong score
+        -- penalty plus dropping its stale speed and last-good mark keeps it
+        -- out of both the best-strategy and the upgrade choices.
+        auto_strategy_penalty(is_udp, askey, n, now, c_throttle_penalty)
+        auto_strategy_speed_clear(is_udp, askey, n)
+        auto_strategy_last_good_clear(is_udp, askey, n)
+        if rec.last_rate then
+            rec.last_rate[n] = nil
+        end
+    end
+
+    local handshake_fail = (reason == "is_retransmission" or reason == "RST" or reason == "DPI_redirect")
+    if handshake_fail then
+        rec.handshake_fails = (rec.handshake_fails or 0) + 1
+        -- A fresh host gets one complete sweep to discover late strategies
+        -- (19/22/23); only a host that already worked or already exhausted a
+        -- full sweep is capped early.
+        if rec.handshake_fails >= c_handshake_sweep_cap and (rec.ever_confirmed or rec.sweep_done) then
+            -- A dead or hostile endpoint can fail every strategy in a row.
+            -- Stop the sweep early, park on the best available strategy and
+            -- pause; tried is preserved, so after the pause the sweep resumes
+            -- with the remaining strategies instead of walking all of them in
+            -- one burst.
+            rec.handshake_fails = 0
+            local floor = rec.start or 0
+            if rec.no_direct and floor < 1 then
+                floor = 1
+            end
+            rec.nstrategy = auto_best_strategy(rec, is_udp, askey, now, true)
+                or auto_best_strategy(rec, is_udp, askey, now) or floor
+            local pause = tonumber(rec.time) or 60
+            if not rec.ever_confirmed then
+                rec.dead_pause = math.min((rec.dead_pause or (c_dead_pause_min / 2)) * 2, c_dead_pause_max)
+                if rec.dead_pause < c_dead_pause_min then
+                    rec.dead_pause = c_dead_pause_min
+                end
+                pause = rec.dead_pause
+            end
+            rec.t_pause_until = now + pause
+            rec.had_success = nil
+            rec.epoch = (rec.epoch or 0) + 1
+            if in_place then
+                auto_connection_reset(crec, rec.nstrategy, rec.epoch)
+            elseif crec then
+                crec.detached = true
+            end
+            return
+        end
     end
 
     local candidates = auto_strategy_candidates(rec, is_udp, askey, now)
@@ -717,12 +817,35 @@ function auto_do_switch(rec, is_udp, askey, reason, peer, dport, send_exhausted,
         if send_exhausted then
             send_signal("EXHAUSTED", peer, auto_strategy_label(is_udp, askey, rec.nstrategy), 10000)
         end
+        rec.had_success = nil
         rec.tried = {}
-        rec.t_exhausted = now
+        rec.sweep_done = true
+        if not rec.ever_confirmed then
+            rec.dead_pause = math.min((rec.dead_pause or (c_dead_pause_min / 2)) * 2, c_dead_pause_max)
+            if rec.dead_pause < c_dead_pause_min then
+                rec.dead_pause = c_dead_pause_min
+            end
+            rec.t_pause_until = now + rec.dead_pause
+        else
+            rec.t_exhausted = now
+        end
+        rec.epoch = (rec.epoch or 0) + 1
+        if in_place then
+            auto_connection_reset(crec, rec.nstrategy, rec.epoch)
+        elseif crec then
+            crec.detached = true
+        end
         return
     end
 
     rec.nstrategy = candidates[1]
+    rec.had_success = nil
+    rec.epoch = (rec.epoch or 0) + 1
+    if in_place then
+        auto_connection_reset(crec, rec.nstrategy, rec.epoch)
+    elseif crec then
+        crec.detached = true
+    end
 end
 
 -- Per-plan strategy score: number -> { s = weighted success score, t = time of
@@ -783,7 +906,7 @@ end
 -- a strategy that stopped working does not keep a microscopic lead over the
 -- ones that never confirmed anything.
 function auto_score_value(entry, now)
-    if not entry or not entry.s or entry.s <= 0 then
+    if not entry or not entry.s or entry.s == 0 then
         return 0
     end
 
@@ -824,31 +947,42 @@ function auto_strategy_speed_value(speed, n, now)
 end
 
 -- One confirmation of rec's current strategy: +1 to its decayed score and the
--- host is added to the plan coverage. Called once per connection and strategy,
--- so the score grows with real confirmations, not with packet chatter.
-function auto_rate_strategy(is_udp, askey, rec, now)
-    if not rec or not rec.nstrategy or rec.nstrategy == 0 then
-        return
+-- host is added to the plan coverage. At most once per host and strategy per
+-- c_confirm_cooldown, so parallel connections cannot inflate the score in a
+-- burst; packet chatter never reaches this function.
+function auto_rate_strategy(is_udp, askey, rec, now, n)
+    n = n or (rec and rec.nstrategy)
+    if not rec or not n or n == 0 then
+        return false
     end
     now = now or os.time()
 
+    -- Parallel connections to one host must not inflate a strategy's weight
+    -- in a burst: at most one score credit per host and strategy per window.
+    rec.rate_at = rec.rate_at or {}
+    if rec.rate_at[n] and now - rec.rate_at[n] < c_confirm_cooldown then
+        return false
+    end
+    rec.rate_at[n] = now
+
     local scores = auto_strategy_score(is_udp, askey)
-    local s = auto_score_value(scores[rec.nstrategy], now) + 1
+    local s = auto_score_value(scores[n], now) + 1
     if s > c_score_cap then
         s = c_score_cap
     end
-    scores[rec.nstrategy] = { s = s, t = now }
-    auto_strategy_last_good(is_udp, askey)[rec.nstrategy] = now
+    scores[n] = { s = s, t = now }
+    auto_strategy_last_good(is_udp, askey)[n] = now
 
     if rec.key then
         local coverage = auto_strategy_coverage(is_udp, askey)
-        local hosts = coverage[rec.nstrategy]
+        local hosts = coverage[n]
         if not hosts then
             hosts = {}
-            coverage[rec.nstrategy] = hosts
+            coverage[n] = hosts
         end
         hosts[rec.key] = now
     end
+    return true
 end
 
 -- A measured goodput sample feeds the plan-wide speed EWMA. Half weight keeps
@@ -872,18 +1006,30 @@ end
 -- Plan-wide failure penalty, applied only once c_fail_hosts distinct hosts
 -- failed the strategy inside the coverage TTL. The failed-host set resets after
 -- the penalty, so the next batch needs its own witnesses.
-function auto_strategy_penalty(is_udp, askey, n, now)
+function auto_strategy_penalty(is_udp, askey, n, now, amount)
     if not n or n == 0 then
         return
     end
     now = now or os.time()
 
     local scores = auto_strategy_score(is_udp, askey)
-    local s = auto_score_value(scores[n], now) - c_fail_penalty
-    if s < 0 then
-        s = 0
+    local s = auto_score_value(scores[n], now) - (amount or c_fail_penalty)
+    if s < c_score_floor then
+        s = c_score_floor
     end
     scores[n] = { s = s, t = now }
+end
+
+function auto_strategy_speed_clear(is_udp, askey, n)
+    if n and n ~= 0 then
+        auto_strategy_speed(is_udp, askey)[n] = nil
+    end
+end
+
+function auto_strategy_last_good_clear(is_udp, askey, n)
+    if n and n ~= 0 then
+        auto_strategy_last_good(is_udp, askey)[n] = nil
+    end
 end
 
 -- One host failed the strategy: remember it and, when c_fail_hosts different
@@ -987,20 +1133,23 @@ function auto_reset_connection(desync, arg, name, peer, dport, force)
     ULOG("INFO", "zapret:reset_connection: " .. name .. "->" .. peer .. ":" .. dport)
 
     rawsend_dissect(dis, {
-        ifout = desync.ifin or 0
+        ifout = desync.arg.ifout or desync.ifout
     })
 end
 
 -- Pop and execute the plan instances of the current strategy. Returns the
--- aggregated verdict.
-function auto_strategy_plan(desync, rec, verdict)
+-- aggregated verdict. nstrategy is the connection's pinned strategy: an old
+-- flow keeps its own instances (important for stateful ones like
+-- wssize_fixer) after the host record has moved to another strategy.
+function auto_strategy_plan(desync, rec, verdict, nstrategy)
+    nstrategy = nstrategy or rec.nstrategy
     while true do
         local inst = plan_instance_pop(desync)
         if not inst then
             break
         end
 
-        if inst.arg.strategy and tonumber(inst.arg.strategy) == rec.nstrategy and rec.nstrategy ~= 0 then
+        if inst.arg.strategy and tonumber(inst.arg.strategy) == nstrategy and nstrategy ~= 0 then
             verdict = plan_instance_execute(desync, verdict, inst)
         end
     end
@@ -1141,10 +1290,11 @@ end
 -- alternative is tried and turns out just as slow, its baseline drops and the
 -- host stops rotating. That is what separates a throttled strategy from a slow
 -- link - if every strategy crawls at the same rate, none of them is a collapse.
-function auto_best_other_rate(hrec)
+function auto_best_other_rate(hrec, current)
     local best = 0
+    current = current or hrec.nstrategy
     for n, v in pairs(hrec.last_rate or {}) do
-        if n ~= hrec.nstrategy and hrec.strategy_set and hrec.strategy_set[n] and v > best then
+        if n ~= current and hrec.strategy_set and hrec.strategy_set[n] and v > best then
             best = v
         end
     end
@@ -1173,19 +1323,20 @@ end
 -- clears the streak. An alternative-relative window is never decisive: the
 -- alternative may be a stale burst, and killing a working strategy on it just
 -- churns the plan.
-function auto_throttle_judge(hrec, crec, arg, rate)
+function auto_throttle_judge(hrec, crec, arg, rate, n)
     local peak = crec.t_peak or 0
     local min = tonumber(arg.throttle_min_bps) or c_throttle_min_bps
     local ratio = tonumber(arg.throttle_collapse) or 0
     local floor = tonumber(arg.throttle_collapse_floor_bps)
         or c_throttle_collapse_floor_bps
+    n = n or hrec.nstrategy
 
     -- Latest window of the current strategy: the baseline for the next
     -- comparison, so a tried-and-slow alternative stops being attractive.
     hrec.last_rate = hrec.last_rate or {}
-    hrec.last_rate[hrec.nstrategy] = rate
+    hrec.last_rate[n] = rate
 
-    local best_other = auto_best_other_rate(hrec)
+    local best_other = auto_best_other_rate(hrec, n)
     local worse_than_alternative = ratio > 0 and best_other > 0 and rate < best_other * ratio
     -- A collapse against the connection's own peak is DPI work: the burst got
     -- through and the path was cut. Being merely slower than another strategy
@@ -1207,8 +1358,8 @@ function auto_throttle_judge(hrec, crec, arg, rate)
         return false, false, false
     end
     -- A bad window breaks the healthy streak: the success confirmation must
-    -- see two good windows in a row, otherwise a strategy that is collapsing
-    -- right now would still be rated (and VALID sent).
+    -- see c_good_windows good windows in a row, otherwise a strategy that is
+    -- collapsing right now would still be rated (and VALID sent).
     crec.t_good = 0
     crec.t_bad = (crec.t_bad or 0) + 1
     if crec.t_bad >= (tonumber(arg.throttle_windows) or 2) then
@@ -1219,32 +1370,35 @@ function auto_throttle_judge(hrec, crec, arg, rate)
 end
 
 -- Healthy window: rate the strategy by real goodput. A streaming connection
--- is confirmed only after two healthy windows in a row: DPI throttling
--- arrives after a short fast burst, and the first window alone would rate a
--- strategy that is about to collapse. Once per connection and strategy.
+-- is confirmed only after three healthy windows in a row: DPI throttling
+-- arrives after a short fast burst, and two windows alone let the burst rate
+-- a strategy that is about to collapse. Once per connection and strategy;
+-- returns true when the confirmation was just recorded.
 function auto_confirm_goodput(hrec, crec, arg, rate, is_udp, askey)
-    if crec.rated_n == hrec.nstrategy or rate < (tonumber(arg.throttle_min_bps) or c_throttle_min_bps) then
-        return
+    local n = crec.nstrategy or hrec.nstrategy
+    if crec.rated_n == n or rate < (tonumber(arg.throttle_min_bps) or c_throttle_min_bps) then
+        return false
     end
 
     crec.t_good = (crec.t_good or 0) + 1
-    if crec.t_good < 2 then
-        return
+    if crec.t_good < c_good_windows then
+        return false
     end
 
     crec.goodput_ok = true
-    if hrec.nstrategy == 0 then
-        auto_mark_direct(hrec)
-        return
+    if n == 0 then
+        auto_mark_direct(hrec, n)
+        return false
     end
 
-    crec.rated_n = hrec.nstrategy
+    crec.rated_n = n
     local now = os.time()
-    auto_rate_strategy(is_udp, askey, hrec, now)
-    auto_strategy_speed_update(is_udp, askey, hrec.nstrategy, rate, now)
+    auto_rate_strategy(is_udp, askey, hrec, now, n)
+    auto_strategy_speed_update(is_udp, askey, n, rate, now)
 
     hrec.had_success = true
     auto_mark_success(hrec)
+    return true
 end
 
 -- A confirmed strategy is not the end of the search. The plan-wide speed EWMA
@@ -1260,38 +1414,50 @@ local c_upgrade_ratio = 1.3
 -- Move the host to a measurably faster strategy, called right after a healthy
 -- window confirmed the current one. Returns true when the host moved.
 function auto_upgrade_strategy(hrec, crec, is_udp, askey, peer, dport)
-    if not hrec.stream or not hrec.nstrategy or hrec.nstrategy == 0 then
+    local cur_n = (crec and crec.nstrategy) or hrec.nstrategy
+    if not hrec.stream or not cur_n or cur_n == 0 or cur_n ~= hrec.nstrategy then
         return false
     end
 
     local now = os.time()
+    if hrec.t_upgrade and now - hrec.t_upgrade < c_upgrade_cooldown then
+        return false
+    end
+
     local speed = auto_strategy_speed(is_udp, askey)
-    local cur = auto_strategy_speed_value(speed, hrec.nstrategy, now)
+    local cur = auto_strategy_speed_value(speed, cur_n, now)
+    if cur <= 0 then
+        return false
+    end
+
+    -- Only a fresh speed of an actually available strategy can attract the
+    -- host: failed/tried strategies of this host are out, stale speeds read
+    -- as zero, and throttle failures have already cleared their entries.
     local best, best_rate = nil, 0
     for n in pairs(hrec.strategy_set or {}) do
-        local v = auto_strategy_speed_value(speed, n, now)
-        if v > best_rate then
-            best, best_rate = n, v
+        if n ~= cur_n and not (hrec.tried and hrec.tried[n]) then
+            local v = auto_strategy_speed_value(speed, n, now)
+            if v > best_rate then
+                best, best_rate = n, v
+            end
         end
     end
 
-    if cur <= 0 or not best or best == hrec.nstrategy or best_rate < cur * c_upgrade_ratio then
+    if not best or best_rate < cur * c_upgrade_ratio then
         return false
     end
 
-    local from_n = hrec.nstrategy
-    auto_do_switch(hrec, is_udp, askey, "UPGRADE", peer, dport, false, crec)
-
-    -- The plan may have had nothing better to offer after all (the fastest
-    -- measured one is already in use, or it is marked as tried): then the host
-    -- stays put and this is not worth a line in the log.
-    if hrec.nstrategy == from_n then
-        return false
+    hrec.nstrategy = best
+    hrec.t_upgrade = now
+    hrec.had_success = nil
+    hrec.epoch = (hrec.epoch or 0) + 1
+    if crec then
+        crec.detached = true
     end
 
     ULOG("OK",
-        "zapret:auto_strategy: SWITCH " .. auto_strategy_label(is_udp, askey, from_n) .. "->" ..
-            auto_strategy_label(is_udp, askey, hrec.nstrategy) .. " " .. peer .. ":" .. dport)
+        "zapret:auto_strategy: SWITCH " .. auto_strategy_label(is_udp, askey, cur_n) .. "->" ..
+            auto_strategy_label(is_udp, askey, best) .. " " .. peer .. ":" .. dport)
     return true
 end
 
@@ -1425,8 +1591,36 @@ function auto_strategy(ctx, desync)
         return
     end
 
+    -- Pin the strategy to the connection: a host-level switch affects new
+    -- connections while an old flow keeps both its plan instances and its
+    -- verdict attribution (epoch mismatch marks it detached below).
+    hrec.epoch = hrec.epoch or 0
+    if crec and not crec.nstrategy then
+        crec.nstrategy = hrec.nstrategy
+        crec.epoch = hrec.epoch
+    end
+    local cn = (crec and crec.nstrategy) or hrec.nstrategy
+    if crec and not crec.detached and (crec.epoch or 0) ~= hrec.epoch then
+        crec.detached = true
+    end
+
     local verdict = VERDICT_PASS
+    if crec and crec.detached then
+        return auto_strategy_plan(desync, hrec, verdict, cn)
+    end
+
     local arg = args_defaults(desync.arg)
+    hrec.time = tonumber(arg.time) or 60
+
+    -- Pause after an early sweep cap: failures are muted, success paths stay
+    -- alive so a parked strategy that works can still confirm the host.
+    if hrec.t_pause_until then
+        if os.time() < hrec.t_pause_until then
+            arg.fails = nil
+        else
+            hrec.t_pause_until = nil
+        end
+    end
 
     -- Post-exhaustion cooldown: a full sweep proved nothing, so new failures
     -- must not restart it immediately. Success paths stay alive: a parked
@@ -1449,9 +1643,9 @@ function auto_strategy(ctx, desync)
 
         -- Strategy name of this packet. Nothing below logs after a switch:
         -- auto_do_switch logs the new name itself.
-        local name = auto_strategy_name(hrec)
+        local name = auto_strategy_name(hrec, cn)
 
-        DLOG("auto_strategy: " .. auto_strategy_label(is_udp, askey, hrec.nstrategy) .. "->" .. host_or_ip .. ":" .. dport)
+        DLOG("auto_strategy: " .. auto_strategy_label(is_udp, askey, cn) .. "->" .. host_or_ip .. ":" .. dport)
 
         if desync.dis.tcp then
             -- Downstream goodput account first: the server-side byte counter
@@ -1524,15 +1718,15 @@ function auto_strategy(ctx, desync)
             local seq = pos_get(desync, 's')
             if desync.outgoing and plen > 0 and is_retransmission(desync) and not crec.data_ok and not crec.handshake_ok
                 and seq > 0 and seq <= arg.maxseq then
-                auto_reset_connection(desync, arg, name, host_or_ip, dport)
                 auto_request_check(host_name, hrec)
 
                 if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
-                    auto_fail_helper_strategy(auto_strategy_label(false, askey, hrec.nstrategy), host_name)
+                    auto_reset_connection(desync, arg, name, host_or_ip, dport)
+                    auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                     auto_do_switch(hrec, false, askey, "is_retransmission", host_or_ip, dport, true, crec)
                 end
 
-                return auto_strategy_plan(desync, hrec, verdict)
+                return auto_strategy_plan(desync, hrec, verdict, cn)
             end
 
             -- RST early in the handshake (seq 1..8192) — DPI cut the
@@ -1541,15 +1735,15 @@ function auto_strategy(ctx, desync)
             -- a real response is normal, not a cut.
             if not desync.outgoing and bitand(desync.dis.tcp.th_flags, TH_RST) ~= 0 and seq >= 1 and seq <= 8192
                 and not crec.handshake_ok then
-                auto_reset_connection(desync, arg, name, host_or_ip, dport)
                 auto_request_check(host_name, hrec)
 
                 if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
-                    auto_fail_helper_strategy(auto_strategy_label(false, askey, hrec.nstrategy), host_name)
+                    auto_reset_connection(desync, arg, name, host_or_ip, dport)
+                    auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                     auto_do_switch(hrec, false, askey, "RST", host_or_ip, dport, true, crec)
                 end
 
-                return auto_strategy_plan(desync, hrec, verdict)
+                return auto_strategy_plan(desync, hrec, verdict, cn)
             end
 
             -- DPI redirect: the reply points at a foreign host. Runs for every
@@ -1559,15 +1753,15 @@ function auto_strategy(ctx, desync)
                 if hdis and (hdis.code == 302 or hdis.code == 307) then
                     local idx_loc = array_field_search(hdis.headers, "header_low", "location")
                     if idx_loc and is_dpi_redirect(desync.track.hostname, hdis.headers[idx_loc].value) then
-                        auto_reset_connection(desync, arg, name, host_or_ip, dport)
                         auto_request_check(host_name, hrec)
 
                         if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
-                            auto_fail_helper_strategy(auto_strategy_label(false, askey, hrec.nstrategy), host_name)
+                            auto_reset_connection(desync, arg, name, host_or_ip, dport)
+                            auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                             auto_do_switch(hrec, false, askey, "DPI_redirect", host_or_ip, dport, true, crec)
                         end
 
-                        return auto_strategy_plan(desync, hrec, verdict)
+                        return auto_strategy_plan(desync, hrec, verdict, cn)
                     end
                 end
             end
@@ -1582,13 +1776,13 @@ function auto_strategy(ctx, desync)
             if hrec.stream and crec.streamed then
                 local rate = auto_throttle_rate(crec, arg, now)
                 if rate then
-                    local fire, bad, collapse, alt = auto_throttle_judge(hrec, crec, arg, rate)
+                    local fire, bad, collapse, alt = auto_throttle_judge(hrec, crec, arg, rate, cn)
                     if fire then
                         -- alt is the alternative's measured goodput the window
                         -- was compared against; 0 means the absolute-floor
                         -- fallback fired instead.
                         ULOG("WARNING",
-                            "zapret:auto_strategy: THROTTLE " .. auto_strategy_label(is_udp, askey, hrec.nstrategy) .. " " ..
+                            "zapret:auto_strategy: THROTTLE " .. auto_strategy_label(is_udp, askey, cn) .. " " ..
                                 math.floor(rate) .. "B/s peak=" .. math.floor(crec.t_peak or 0) .. " alt=" ..
                                 math.floor(alt or 0) .. "->" .. host_or_ip .. ":" .. dport)
                         auto_request_check(host_name, hrec)
@@ -1596,7 +1790,7 @@ function auto_strategy(ctx, desync)
                         -- A stream cut to a crawl is dead now, not one failure
                         -- to accumulate until the threshold: the counter is
                         -- cleared by every new connection's burst (the player
-                        -- reconnects, two healthy windows confirm the same
+                        -- reconnects, healthy windows confirm the same
                         -- strategy, the streak resets), so a family that keeps
                         -- collapsing would never move. A plateau above the
                         -- collapse floor never reaches this branch, and the
@@ -1608,12 +1802,12 @@ function auto_strategy(ctx, desync)
                         local decisive = collapse
                         if auto_check_fails(hrec, arg, crec, decisive or not hrec.had_success) then
                             auto_reset_connection(desync, arg, name, host_or_ip, dport, true)
-                            auto_fail_helper_strategy(auto_strategy_label(false, askey, hrec.nstrategy), host_name)
+                            auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                             auto_do_switch(hrec, false, askey, "THROTTLE", host_or_ip, dport,
                                 true, crec)
                         end
 
-                        return auto_strategy_plan(desync, hrec, verdict)
+                        return auto_strategy_plan(desync, hrec, verdict, cn)
                     end
 
                     if not bad then
@@ -1678,12 +1872,12 @@ function auto_strategy(ctx, desync)
             -- host after 5.6 KB). A server-closed flow is over by definition and
             -- is not evidence of a dead strategy either.
             if tcp_silence > 0 and crec.handshake_ok and not crec.app_seen and crec.app_req_time
-                and not hrec.voice_group and not hrec.stream and not crec.closed
+                and crec.tcp_stalled and not hrec.voice_group and not hrec.stream and not crec.closed
                 and not crec.stall_verdict and now - crec.app_req_time >= tcp_silence * 2 then
                 crec.stall_verdict = true
 
                 ULOG("WARNING",
-                    "zapret:auto_strategy: SILENCE TCP " .. auto_strategy_label(false, askey, hrec.nstrategy) .. "->" ..
+                    "zapret:auto_strategy: SILENCE TCP " .. auto_strategy_label(false, askey, cn) .. "->" ..
                         host_or_ip .. ":" .. dport .. " srv=" .. srv_bytes)
 
                 -- Two stalls in the fails window on DIRECT: switch right now,
@@ -1697,11 +1891,11 @@ function auto_strategy(ctx, desync)
 
                 if auto_check_fails(hrec, arg, crec, decisive or not hrec.had_success) then
                     auto_reset_connection(desync, arg, name, host_or_ip, dport, true)
-                    auto_fail_helper_strategy(auto_strategy_label(false, askey, hrec.nstrategy), host_name)
+                    auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                     auto_do_switch(hrec, false, askey, "SILENCE", host_or_ip, dport, false, crec)
                 end
 
-                return auto_strategy_plan(desync, hrec, verdict)
+                return auto_strategy_plan(desync, hrec, verdict, cn)
             end
 
             if tcp_silence > 0 and crec.tcp_stalled and crec.tcp_srv_time and not crec.streamed and not crec.closed
@@ -1732,18 +1926,18 @@ function auto_strategy(ctx, desync)
                     crec.tcp_quiet_windows = 0
 
                     ULOG("WARNING",
-                        "zapret:auto_strategy: SILENCE TCP " .. auto_strategy_label(false, askey, hrec.nstrategy) .. "->" ..
+                        "zapret:auto_strategy: SILENCE TCP " .. auto_strategy_label(false, askey, cn) .. "->" ..
                             host_or_ip .. ":" .. dport .. " srv=" .. srv_bytes)
 
                     local decisive = auto_direct_stall_decisive(hrec, arg, now)
 
                     if auto_check_fails(hrec, arg, crec, decisive or not hrec.had_success) then
                         auto_reset_connection(desync, arg, name, host_or_ip, dport, true)
-                        auto_fail_helper_strategy(auto_strategy_label(false, askey, hrec.nstrategy), host_name)
+                        auto_fail_helper_strategy(auto_strategy_label(false, askey, cn), host_name)
                         auto_do_switch(hrec, false, askey, "SILENCE", host_or_ip, dport, false, crec)
                     end
 
-                    return auto_strategy_plan(desync, hrec, verdict)
+                    return auto_strategy_plan(desync, hrec, verdict, cn)
                 end
             end
 
@@ -1763,16 +1957,16 @@ function auto_strategy(ctx, desync)
             local confirmed = crec.handshake_ok and crec.app_seen and (not hrec.stream or crec.goodput_ok or probe)
             if host_name and confirmed and not crec.valid_sent then
                 crec.valid_sent = true
-                send_signal("VALID", host_name, auto_strategy_label(false, askey, hrec.nstrategy), 10000)
+                send_signal("VALID", host_name, auto_strategy_label(false, askey, cn), 10000)
                 ULOG("OK",
-            "zapret:auto_strategy: CONFIRMED TCP " .. auto_strategy_label(false, askey, hrec.nstrategy) .. "->" ..
+            "zapret:auto_strategy: CONFIRMED TCP " .. auto_strategy_label(false, askey, cn) .. "->" ..
                 host_or_ip .. ":" .. dport)
 
-                if crec.rated_n ~= hrec.nstrategy and hrec.nstrategy ~= 0 then
-                    auto_rate_strategy(false, askey, hrec)
-                    crec.rated_n = hrec.nstrategy
+                if crec.rated_n ~= cn and cn ~= 0 then
+                    auto_rate_strategy(false, askey, hrec, os.time(), cn)
+                    crec.rated_n = cn
                 end
-                auto_mark_direct(hrec)
+                auto_mark_direct(hrec, cn)
                 hrec.had_success = true
                 auto_mark_success(hrec)
 
@@ -1841,10 +2035,10 @@ function auto_strategy(ctx, desync)
                 auto_throttle_account(crec, desync, now)
                 local rate = auto_throttle_rate(crec, arg, now)
                 if rate then
-                    local fire, bad, collapse, alt = auto_throttle_judge(hrec, crec, arg, rate)
+                    local fire, bad, collapse, alt = auto_throttle_judge(hrec, crec, arg, rate, cn)
                     if fire then
                         ULOG("WARNING",
-                            "zapret:auto_strategy: THROTTLE-UDP " .. auto_strategy_label(true, askey, hrec.nstrategy) .. " " ..
+                            "zapret:auto_strategy: THROTTLE-UDP " .. auto_strategy_label(true, askey, cn) .. " " ..
                             math.floor(rate) .. "B/s peak=" ..
                                 math.floor(crec.t_peak or 0) .. " alt=" .. math.floor(alt or 0) ..
                                 "->" .. host_or_ip .. ":" .. dport)
@@ -1856,13 +2050,26 @@ function auto_strategy(ctx, desync)
                             auto_do_switch(hrec, true, askey, "THROTTLE-UDP", host_or_ip, dport,
                                 false, crec)
                         end
-                        return auto_strategy_plan(desync, hrec, verdict)
+                        return auto_strategy_plan(desync, hrec, verdict, cn)
                     end
 
                     if not bad then
-                        auto_confirm_goodput(hrec, crec, arg, rate, true, askey)
-                        if crec.goodput_ok then
-                            auto_upgrade_strategy(hrec, crec, true, askey, host_or_ip, dport)
+                        if auto_confirm_goodput(hrec, crec, arg, rate, true, askey) then
+                            -- Streaming UDP confirmation is rare in the packet
+                            -- log; one line per host and window makes QUIC
+                            -- verdicts observable without flooding.
+                            local now_c = os.time()
+                            if not hrec.t_udp_log or now_c - hrec.t_udp_log >= c_udp_confirm_log_cooldown
+                                or hrec.udp_logged_n ~= cn then
+                                hrec.t_udp_log = now_c
+                                hrec.udp_logged_n = cn
+                                ULOG("OK",
+                                    "zapret:auto_strategy: CONFIRMED UDP " .. auto_strategy_label(true, askey, cn) ..
+                                        " " .. math.floor(rate) .. "B/s->" .. host_or_ip .. ":" .. dport)
+                            end
+                            if auto_upgrade_strategy(hrec, crec, true, askey, host_or_ip, dport) then
+                                return auto_strategy_plan(desync, hrec, verdict, cn)
+                            end
                         end
                     end
                 end
@@ -1888,13 +2095,13 @@ function auto_strategy(ctx, desync)
                 crec.udp_judged_server = pos_server
 
                 ULOG("WARNING",
-                    "zapret:auto_strategy: SILENCE " .. auto_strategy_label(true, askey, hrec.nstrategy) .. "->" ..
+                    "zapret:auto_strategy: SILENCE " .. auto_strategy_label(true, askey, cn) .. "->" ..
                         host_or_ip .. ":" .. dport .. " out=" ..
                         pos_client .. " in=" .. pos_server)
 
                 if auto_check_fails(hrec, arg, crec, not hrec.had_success) then
                     auto_do_switch(hrec, true, askey, "SILENCE", host_or_ip, dport, false, crec)
-                    return auto_strategy_plan(desync, hrec, verdict)
+                    return auto_strategy_plan(desync, hrec, verdict, cn)
                 end
             end
 
@@ -1912,18 +2119,18 @@ function auto_strategy(ctx, desync)
                     crec.udp_success = true
                     if not streaming then
                         ULOG("OK",
-            "zapret:auto_strategy: CONFIRMED UDP " .. auto_strategy_label(true, askey, hrec.nstrategy) .. "->" ..
+            "zapret:auto_strategy: CONFIRMED UDP " .. auto_strategy_label(true, askey, cn) .. "->" ..
                 host_or_ip .. ":" .. dport)
 
-                        auto_rate_strategy(true, askey, hrec)
-                        auto_mark_direct(hrec)
+                        auto_rate_strategy(true, askey, hrec, os.time(), cn)
+                        auto_mark_direct(hrec, cn)
                         hrec.had_success = true
-                        crec.rated_n = hrec.nstrategy
+                        crec.rated_n = cn
                         auto_mark_success(hrec)
                     end
                 end
 
-                return auto_strategy_plan(desync, hrec, verdict)
+                return auto_strategy_plan(desync, hrec, verdict, cn)
             end
 
             -- Failure: many outgoing packets with no new server reply since
@@ -1953,7 +2160,7 @@ function auto_strategy(ctx, desync)
                 crec.udp_judged_server = pos_server
 
                 ULOG("WARNING",
-                    "zapret:auto_strategy: FAIL UDP " .. auto_strategy_label(true, askey, hrec.nstrategy) .. "->" ..
+                    "zapret:auto_strategy: FAIL UDP " .. auto_strategy_label(true, askey, cn) .. "->" ..
                         host_or_ip .. ":" .. dport .. " out=" ..
                         pos_client .. " in=" .. pos_server)
 
@@ -1965,11 +2172,11 @@ function auto_strategy(ctx, desync)
             end
 
             -- Not enough evidence yet: pass with the current strategy.
-            return auto_strategy_plan(desync, hrec, verdict)
+            return auto_strategy_plan(desync, hrec, verdict, cn)
         end
     end
 
-    return auto_strategy_plan(desync, hrec, verdict)
+    return auto_strategy_plan(desync, hrec, verdict, cn)
 end
 
 function args_defaults(arg)
