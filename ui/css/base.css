@@ -33,7 +33,6 @@
 
 * {
 	box-sizing: border-box;
-	cursor    : default;
 }
 
 a,
@@ -48,6 +47,11 @@ html,
 body {
 	color      : var(--text);
 	font-family: var(--ui);
+	/* The cursor default lives here, not on "*". cursor is inherited, so a "*"
+	   reset applies directly to a button's label/icon and overrides the pointer
+	   inherited from button/a/.clickable - the block showed a hand, the text an
+	   arrow. From the root, children inherit the pointer correctly. */
+	cursor     : default;
 	margin     : 0;
 	padding    : 0;
 	width      : 100%;
