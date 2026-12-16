@@ -56,14 +56,12 @@ private:
 	std::array<ui::dom::Element, 4> _legend_item{};
 	std::array<std::string, 4>		_legend_text{};
 	ui::dom::Element				_board;
-	ui::dom::Element				_placeholder;
+	bool							_live{ true };
 	// "Nothing found" chip per column, created lazily and reused.
 	std::array<ui::dom::Element, 4> _empty_node{};
 	std::array<bool, 4>				_empty_shown{};
 
 	std::vector<Column> _cols;
-	// Empty = the live board is shown; otherwise the muted placeholder text.
-	std::string			_placeholder_text;
 
 	std::array<std::vector<Entry>, 4> _data;
 	std::string						  _filter;
@@ -100,8 +98,7 @@ public:
 	 *  `warn` switches the note to the warning tone (a VPN pause). */
 	void setBanner(std::string text, bool warn = false);
 
-	/** Swaps the board (share bar + columns) for one muted placeholder line.
-	 *  An empty text brings the live board back. Idempotent: a no-op
-	 * change. */
-	void setPlaceholder(std::string text);
+	/** Toggles between the live board (share bar + columns) and the
+	 *  banner-only idle state (stopped engine or VPN pause). */
+	void setLive(bool live);
 };

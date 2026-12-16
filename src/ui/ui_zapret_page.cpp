@@ -264,11 +264,20 @@ void UiZapretPage::_syncVerdicts()
 	const bool running = _ui->unblock()->isRun(Technology::Zapret1) || _ui->unblock()->isRun(Technology::Zapret2);
 	const int  mode	   = paused ? 2 : (running ? 0 : 1);
 
-	if (mode == _last_mode && data == _last_verdicts)
+	const bool mode_changed = mode != _last_mode;
+	if (!mode_changed && data == _last_verdicts)
 		return;
 
 	_last_mode	   = mode;
 	_last_verdicts = data;
+
+	if (mode_changed && _verdict_filter.valid())
+	{
+		if (!paused && running)
+			_verdict_filter.removeAttr("disabled");
+		else
+			_verdict_filter.setAttr("disabled", "disabled");
+	}
 
 	const size_t valid	  = data[0].size();
 	const size_t check	  = data[1].size();
@@ -279,24 +288,24 @@ void UiZapretPage::_syncVerdicts()
 	const int	 percent  = total != 0 ? static_cast<int>((ex * 100 + total / 2) / total) : 0;
 
 	// Pause: the helper and Lua collect no verdicts at all (a VPN tunnel owns
-	// the engines). No bar, no columns - one muted line and a warning banner.
+	// the engines). No bar, no columns - only the warning banner.
 	if (paused)
 	{
-		_verdict_board->setPlaceholder(Localization::Str{ "str_verdict_paused" }());
+		_verdict_board->setLive(false);
 		_verdict_board->setBanner(Localization::Str{ "str_verdict_banner_paused" }(), true);
 		return;
 	}
 
-	// Stopped: nothing has been judged yet, so the same honest placeholder.
+	// Stopped: nothing has been judged yet, so the banner alone tells why.
 	if (!running)
 	{
-		_verdict_board->setPlaceholder(Localization::Str{ "str_verdict_nodata" }());
+		_verdict_board->setLive(false);
 		_verdict_board->setBanner(Localization::Str{ "str_verdict_banner_stopped" }());
 		return;
 	}
 
 	// Live: the distribution bar, the four columns and the config banner.
-	_verdict_board->setPlaceholder(std::string{});
+	_verdict_board->setLive(true);
 	_verdict_board->setData(std::move(data));
 
 	// Verdict banner: the config in use plus the live counts, phrased like the

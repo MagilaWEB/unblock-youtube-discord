@@ -1547,28 +1547,11 @@
 	color     : var(--warn);
 }
 
-/* One muted line instead of the share bar and the columns when there is no
-   live data (a VPN pause or a stopped engine). Hidden by default: the visible
-   state is the `paused` class on the board root, because the DOM show/hide
-   helpers only toggle a `.show` class. */
-.verdict_placeholder {
-	display      : none;
-	margin       : 0;
-	padding      : 22px 14px;
-	text-align   : center;
-	color        : var(--text-faint);
-	font-size    : 13px;
-	border       : 1px dashed var(--stroke);
-	border-radius: 15px;
-}
-
-.verdict_board.paused .share-card,
-.verdict_board.paused .board {
+/* No live data (a VPN pause or a stopped engine): the banner is the single
+   honest status line, so only the bar and the columns are hidden. */
+.verdict_board.idle .share-card,
+.verdict_board.idle .board {
 	display: none;
-}
-
-.verdict_board.paused .verdict_placeholder {
-	display: block;
 }
 
 .share-card {

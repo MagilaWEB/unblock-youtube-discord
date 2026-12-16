@@ -104,14 +104,6 @@ void VerdictBoard::create(std::string_view selector)
 	_board.addClass("board");
 	_root.append(_board);
 
-	// One muted line shown instead of the bar + columns when there is no live
-	// data (a VPN pause or a stopped engine). Hidden by default: the visible
-	// state is the `paused` class on the board root (the DOM show/hide helpers
-	// only toggle a `.show` class, and this element has no `.show` rule).
-	_placeholder = ui::dom::create("p");
-	_placeholder.addClass("verdict_placeholder");
-	_root.append(_placeholder);
-
 	for (size_t i = 0; i < c_columns; ++i)
 	{
 		Column col;
@@ -396,23 +388,17 @@ void VerdictBoard::setBanner(std::string text, bool warn)
 	}
 }
 
-void VerdictBoard::setPlaceholder(std::string text)
+void VerdictBoard::setLive(bool live)
 {
-	if (!_created || text == _placeholder_text)
+	if (!_created || live == _live)
 		return;
 
-	_placeholder_text = std::move(text);
+	_live = live;
 
-	// The whole state lives on the root class: CSS hides the share bar and the
-	// columns and shows the line. Toggling nodes individually does not work
-	// here - show()/hide() only flip a `.show` class.
-	if (_placeholder_text.empty())
-	{
-		_root.removeClass("paused");
-		return;
-	}
-
-	_placeholder.html("");
-	_placeholder.text(_placeholder_text);
-	_root.addClass("paused");
+	// The banner stays visible in both states; the idle class only hides the
+	// share bar and the columns, leaving one honest status line in the card.
+	if (_live)
+		_root.removeClass("idle");
+	else
+		_root.addClass("idle");
 }
