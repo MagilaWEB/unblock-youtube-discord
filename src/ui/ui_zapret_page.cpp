@@ -23,6 +23,7 @@ import ui.widget_list_ul;
 import ui.widget_progress;
 import ui.widget_secondary_window;
 import ui.widget_select_list;
+import ui.widget_verdict_board;
 import unblock;
 import unblock.auto_strategy_runner;
 
@@ -205,7 +206,142 @@ void UiZapretPage::initialize()
 	if (_ui->getTestingDomainsStartup()->getState())
 		_testingServiceDomains();
 
+	_initVerdicts();
+	updateVerdicts();
 	updateState();
+}
+
+void UiZapretPage::_initVerdicts()
+{
+	// The board card is part of THIS article (#verdicts_card), so the board is
+	// built here, by the tab that owns it - never by another page while this one
+	// is still hidden.
+	_verdict_board->create("#verdict_board_body");
+
+	_verdict_filter = ui::dom::querySelector("#host-filter");
+	if (!_verdict_filter.valid())
+		return;
+
+	_verdict_filter.setAttr("placeholder", Localization::Str{ "str_verdict_filter_placeholder" }());
+	// Live filter: fires on every keystroke (no Enter needed).
+	_verdict_filter.on(
+		ui::dom::Event::Input,
+		[this](std::string, js::Value value) -> bool
+		{
+			_verdict_board->setFilter(value.toString());
+			return false;
+		},
+		"verdict_filter"
+	);
+}
+
+void UiZapretPage::updateVerdicts()
+{
+	if (!_verdict_board->isCreate())
+		return;
+
+	// The very first pass draws at once (nothing is rendered yet): a throttled
+	// frame would leave the board an empty shell for up to a second.
+	if (_last_mode < 0)
+	{
+		_syncVerdicts();
+		return;
+	}
+
+	// The macro argument must not carry commas (the array type below would
+	// split it), so the body lives in _syncVerdicts().
+	LIMIT_UPDATE(Verdicts, 1.F, { _syncVerdicts(); })
+}
+
+void UiZapretPage::_syncVerdicts()
+{
+	std::array<std::vector<VerdictBoard::Entry>, VerdictBoard::c_columns> data;
+
+	for (const auto& [host, strategy] : _ui->unblock()->helperValidHosts())
+		data[0].push_back(
+			VerdictBoard::Entry{
+				host,
+				Localization::Str{ "str_verdict_note_valid", strategy }
+				   ()
+		 }
+		);
+
+	for (const auto& host : _ui->unblock()->helperCheckingHosts())
+		data[1].push_back(VerdictBoard::Entry{ host, {} });
+
+	for (const auto& [host, strategy] : _ui->unblock()->helperErrorHosts())
+		data[2].push_back(
+			VerdictBoard::Entry{
+				host,
+				Localization::Str{ "str_verdict_note_err", strategy }
+				 ()
+		   }
+		);
+
+	for (const auto& [host, strategy] : _ui->unblock()->helperExhaustedHosts())
+		data[3].push_back(
+			VerdictBoard::Entry{
+				host,
+				Localization::Str{ "str_verdict_note_ex", strategy }
+				()
+		  }
+		);
+
+	// Live only while an engine runs and no VPN tunnel owns it; otherwise the
+	// board shows one honest state instead of four empty columns of zeros.
+	const bool paused  = _ui->unblock()->vpnPaused();
+	const bool running = _ui->unblock()->isRun(Technology::Zapret1) || _ui->unblock()->isRun(Technology::Zapret2);
+	const int  mode	   = paused ? 2 : (running ? 0 : 1);
+
+	if (mode == _last_mode && data == _last_verdicts)
+		return;
+
+	_last_mode	   = mode;
+	_last_verdicts = data;
+
+	const size_t valid	  = data[0].size();
+	const size_t check	  = data[1].size();
+	const size_t err	  = data[2].size();
+	const size_t ex		  = data[3].size();
+	const size_t unjudged = _ui->unblock()->helperUnjudgedHosts().size();
+	const size_t total	  = valid + check + err + ex + unjudged;
+	const int	 percent  = total != 0 ? static_cast<int>((ex * 100 + total / 2) / total) : 0;
+
+	// Pause: the helper and Lua collect no verdicts at all (a VPN tunnel owns
+	// the engines). No bar, no columns - one muted line and a warning banner.
+	if (paused)
+	{
+		_verdict_board->setPlaceholder(Localization::Str{ "str_verdict_paused" }());
+		_verdict_board->setBanner(Localization::Str{ "str_verdict_banner_paused" }(), true);
+		return;
+	}
+
+	// Stopped: nothing has been judged yet, so the same honest placeholder.
+	if (!running)
+	{
+		_verdict_board->setPlaceholder(Localization::Str{ "str_verdict_nodata" }());
+		_verdict_board->setBanner(Localization::Str{ "str_verdict_banner_stopped" }());
+		return;
+	}
+
+	// Live: the distribution bar, the four columns and the config banner.
+	_verdict_board->setPlaceholder(std::string{});
+	_verdict_board->setData(std::move(data));
+
+	// Verdict banner: the config in use plus the live counts, phrased like the
+	// mock. The threshold line is the same 10% gate autopick uses.
+	const std::string config = [this]
+	{
+		if (auto c = _ui->userConfig()->parameterSection<std::string>("REMEMBER_CONFIGURATION", "config"))
+			return c.value();
+		if (auto c = _ui->userConfig()->parameterSection<std::string>("REMEMBER_CONFIGURATION_ZAPRET1", "config"))
+			return c.value();
+		return std::string{ "—" };
+	}();
+
+	std::string banner	= utils::format(Localization::Str{ "str_verdict_banner_note" }(), config, valid, total, ex, percent, err, check);
+	banner			   += " " + Localization::Str{ judgeAutoRound(ex, total) ? "str_verdict_banner_ok" : "str_verdict_banner_bad" }();
+	_verdict_board->setBanner(std::move(banner));
 }
 
 void UiZapretPage::_initEngineProgress()

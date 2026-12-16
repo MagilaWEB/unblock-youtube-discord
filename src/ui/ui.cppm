@@ -224,14 +224,9 @@ export class UiUnblock
 	std::atomic<bool>  _maintenance_active{ false };
 	u32				   _maintenance_seen{ std::numeric_limits<u32>::max() };
 
-	// Verdicts: host board + header search + report button.
-	Ptr<VerdictBoard> _verdict_board{ "_verdict_board" };
-	ui::dom::Element  _verdict_filter;
+	// The verdict board lives on the Zapret tab (UiZapretPage): its card is part
+	// of that article. Only the report button belongs to this page.
 	BUTTON(_verdict_report);
-	std::array<std::vector<VerdictBoard::Entry>, VerdictBoard::c_columns> _last_verdicts;
-	// Last rendered verdict mode: 0 live, 1 stopped, 2 VPN pause. -1 = nothing
-	// rendered yet, so the very first pass always draws the board and banner.
-	int																	  _last_mode{ -1 };
 
 public:
 	explicit UiUnblock(std::shared_ptr<Ui> ui);
@@ -240,10 +235,6 @@ public:
 
 	const Ptr<CheckBox>& getTestingDomainsStartup() const { return _testing_domains_startup; }
 	void				 stopAllServices() const;
-
-	/** Refreshes the verdict board + orb. Cheap: touches the DOM only on
-	 *  change, called from Ui::update. */
-	void updateVerdicts();
 
 	/** Advances the stop-all progress in the maintenance card. Cheap, called
 	 *  from Ui::update next to the verdicts. */
@@ -596,6 +587,13 @@ export class UiZapretPage
 	std::string _last_s_dns_t;
 	std::string _last_s_dns_d;
 
+	// Verdict board: lives on this tab, fed from the helper's host lists.
+	Ptr<VerdictBoard>													  _verdict_board{ "_verdict_board" };
+	ui::dom::Element													  _verdict_filter;
+	std::array<std::vector<VerdictBoard::Entry>, VerdictBoard::c_columns> _last_verdicts;
+	// Last rendered verdict mode: 0 live, 1 stopped, 2 VPN pause; -1 = never.
+	int																	  _last_mode{ -1 };
+
 	// Masonry: the two columns and the cards in their DOM order. Height packing
 	// mirrors the mock's packMasonry().
 	ui::dom::Element					  _mcol_a;
@@ -647,6 +645,10 @@ public:
 	 *  service set changed or the tab was shown). */
 	void refreshExpectedHosts();
 
+	/** Refreshes the verdict board (this tab's card). Cheap: touches the DOM
+	 *  only on change, called from Ui::update. */
+	void updateVerdicts();
+
 private:
 	// Per-technology userConfig section for version/config/fake_bin.
 	std::string_view _rememberSection() const
@@ -673,6 +675,10 @@ private:
 
 	void _initCustomLists();
 	void _saveCustomLists();
+
+	// Verdict board: create the card content and feed it per tick.
+	void _initVerdicts();
+	void _syncVerdicts();
 
 	void _selectStrategyVersion();
 	void _selectStrategyVersionUpdate();
@@ -871,8 +877,8 @@ private:
 	// stale surface once it is shown (menu.js asks through CPPActiveTab), so a
 	// deferred build is the only version that paints. _resyncTab re-asserts a
 	// page that was already built.
-	void				 _buildTab(std::string_view tab);
-	void				 _resyncTab(std::string_view tab);
+	void				  _buildTab(std::string_view tab);
+	void				  _resyncTab(std::string_view tab);
 	std::set<std::string> _built_tabs;
 
 	void _initStatusPills();

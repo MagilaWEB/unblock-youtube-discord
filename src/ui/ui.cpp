@@ -466,7 +466,7 @@ void Ui::update()
 	_ui_zapret->updateServices();
 	_ui_zapret_helper->setVisible(_ui_zapret->technology() == Technology::Zapret2);
 	_updateStatusPills();
-	_ui_unblock->updateVerdicts();
+	_ui_zapret->updateVerdicts();
 	_ui_unblock->updateProgress();
 
 	// The report window shows up on its own once per report, not on every
