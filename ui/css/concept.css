@@ -1016,12 +1016,46 @@
 .kv-grid {
 	display              : grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
-	gap                  : 12px;
+	gap                  : 0;
+}
+
+/* Inside the stat grid each cell is a self-contained "label value" pair:
+   the value hugs its own label and a hairline separates the pairs. Without
+   the divider the value of one cell sat next to the next cell's label (the
+   old space-between), so the row read as a shifted label->value sequence. */
+.kv-grid .kv {
+	justify-content: flex-start;
+	gap            : 6px;
+	padding        : 10px 12px;
+	border-left    : 1px solid var(--stroke);
+}
+
+.kv-grid .kv:first-child {
+	padding-left: 0;
+	border-left : 0;
+}
+
+.kv-grid .kv:last-child {
+	padding-right : 0;
+	border-bottom : 1px dashed var(--stroke);
+}
+
+.kv-grid .kv .v {
+	flex-shrink: 0;
 }
 
 @media (max-width: 620px) {
 	.kv-grid {
 		grid-template-columns: 1fr 1fr;
+	}
+
+	.kv-grid .kv:nth-child(odd) {
+		padding-left: 0;
+		border-left : 0;
+	}
+
+	.kv-grid .kv:nth-child(even) {
+		padding-right: 0;
 	}
 }
 
