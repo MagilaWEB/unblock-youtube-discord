@@ -188,16 +188,18 @@ void Service::_initScManager()
 	_sc_manager.reset(h);
 }
 
-void Service::open()
+bool Service::_open(bool report_failure)
 {
 	CRITICAL_SECTION_RAII(_lock);
 	if (_sc)
-		return;
+		return true;
 
-	_report(ServiceProgress::Stage::Open);
+	if (report_failure)
+		_report(ServiceProgress::Stage::Open);
 
 	_initScManager();
 
+	DWORD last_error = 0;
 	for (size_t i = 0; i < c_max_open_retries; ++i)
 	{
 		SC_HANDLE h = OpenService(_sc_manager.get(), _name.c_str(), SC_MANAGER_ALL_ACCESS);
@@ -205,14 +207,24 @@ void Service::open()
 		{
 			_sc.reset(h);
 			update();
-			return;
+			return true;
 		}
+
+		last_error = GetLastError();
 
 		if (i < c_max_open_retries - 1)
 			std::this_thread::sleep_for(std::chrono::milliseconds(c_open_retry_ms));
 	}
 
-	_recordFailure(ServiceFailure::Stage::Open, GetLastError());
+	if (report_failure)
+		_recordFailure(ServiceFailure::Stage::Open, last_error);
+
+	return false;
+}
+
+void Service::open()
+{
+	(void)_open(true);
 }
 
 void Service::create()
@@ -360,7 +372,6 @@ void Service::start()
 
 		if (!_sc)
 		{
-			_recordFailure(ServiceFailure::Stage::Open, GetLastError());
 			InputConsole::textError(Localization::Str{ "str_error_stopping_service" }(), _name);
 			return;
 		}
@@ -591,12 +602,8 @@ void Service::stop()
 void Service::remove()
 {
 	CRITICAL_SECTION_RAII(_lock);
-	if (!_sc)
-	{
-		open();
-		if (!_sc)
-			return;
-	}
+	if (!_sc && !_open(false))
+		return;
 
 	stop();
 

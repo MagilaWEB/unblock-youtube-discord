@@ -152,6 +152,7 @@ private:
 		Unknown,
 	};
 
+	bool		 _open(bool report_failure);
 	void		 _initScManager();
 	void		 _waitStatusService(DWORD check_state, DWORD check_stat_end, std::function<void()>&& on_timeout = [] {});
 	StartOutcome _waitStarted();
