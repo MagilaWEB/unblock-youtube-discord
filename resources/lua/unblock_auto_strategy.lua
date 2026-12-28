@@ -1259,8 +1259,13 @@ end
 -- aggregated verdict. nstrategy is the connection's pinned strategy: an old
 -- flow keeps its own instances (important for stateful ones like
 -- wssize_fixer) after the host record has moved to another strategy.
+-- Instances marked always=1 are companions (e.g. the YouTube TCP wssize
+-- fixer) that run for every selected strategy unless that strategy already
+-- contains a wssize_fixer of its own.
 function auto_strategy_plan(desync, rec, verdict, nstrategy)
     nstrategy = nstrategy or rec.nstrategy
+    local always = {}
+    local strategy_has_wssize = false
     while true do
         local inst = plan_instance_pop(desync)
         if not inst then
@@ -1268,6 +1273,16 @@ function auto_strategy_plan(desync, rec, verdict, nstrategy)
         end
 
         if inst.arg.strategy and tonumber(inst.arg.strategy) == nstrategy and nstrategy ~= 0 then
+            if inst.func == "wssize_fixer" then
+                strategy_has_wssize = true
+            end
+            verdict = plan_instance_execute(desync, verdict, inst)
+        elseif tonumber(inst.arg.always or 0) ~= 0 then
+            always[#always + 1] = inst
+        end
+    end
+    if not strategy_has_wssize then
+        for _, inst in ipairs(always) do
             verdict = plan_instance_execute(desync, verdict, inst)
         end
     end

@@ -142,5 +142,7 @@ if(CUPY_LIBS_DLL_TO_BIN)
             ${CMAKE_SOURCE_DIR}/resources/lua/unblock_auto_strategy.lua ${CMAKE_SOURCE_DIR}/binaries/lua/unblock_auto_strategy.lua
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             ${CMAKE_SOURCE_DIR}/resources/lua/unblock_signal.lua ${CMAKE_SOURCE_DIR}/binaries/lua/unblock_signal.lua
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${CMAKE_SOURCE_DIR}/resources/lua/unblock_quic.lua ${CMAKE_SOURCE_DIR}/binaries/lua/unblock_quic.lua
     )
 endif()

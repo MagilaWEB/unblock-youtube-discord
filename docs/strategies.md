@@ -43,7 +43,8 @@
 |---|---|
 | `[TEMPLATES:HEAD]` | `[START]`: `--ctrack-disable=0`, WinDivert-фильтры портов (`[TEMPLATES:WF]`), `%INIT_LUA%`/`%INIT_BLOB%`, базовые блобы |
 | `--template=START_QUIC` | UDP/443 QUIC-план: фейки, ipfrag, udplen + `auto_strategy` |
-| `[TEMPLATES:YOUTUBE]` | Секция `[youtube]`: отдельный QUIC-профиль под потоковое видео (`googlevideo.com`, `c.youtube.com`), идёт **до** общего UDP/443: свой `auto_strategy`, `--payload=all` и `--out-range=-n4` (десинк по началу потока, а не только по Initial). Первой строкой открывает секцию |
+| `[TEMPLATES:YOUTUBE]` | Секция `[youtube]`: отдельный QUIC-профиль под потоковое видео (`googlevideo.com`, `c.youtube.com`), идёт **до** общего UDP/443: свой `auto_strategy`, `--payload=all` и `--out-range=-n4` (десинк по началу потока, а не только по Initial). Первыми стратегиями идут свежие Google-блобы (`QUIC_GOOGLE2`+`QUIC_GOOGLE3`+`udplen`, затем `QUIC_RUTUBE`+`quic_upgrade` из Flowseal), старая лестница сдвинута на 3–14. Первой строкой открывает секцию |
+| `[TEMPLATES:YOUTUBE_WS]` | TCP-профиль YouTube в той же секции: `--filter-tcp=443 --hostlist-domains=googlevideo.com`, `--import=START_TLS` и `wssize_fixer:wsize=1:scale=1:always=1` (техника Youtube WS из Flowseal: маленькое окно на рукопожатии и восстановление после первых данных; `always=1` исполняется для любой выбранной стратегии, кроме собственных `wssize_fixer` 37/39). Идёт до `[END]` TCP-профиля |
 | `--template=START_TLS` | TCP 80/443 TLS-план: фейки, сплиты, disorder + `auto_strategy`. Сюда же ушла TCP-фаза голоса Discord. В 1.6.2 в конец плана добавлена составная стратегия с `wssize_fixer` — своя в `strategy_super_c` (39) и `strategy_super_d` (37) |
 | `--template=START_VOICE` | Голосовой UDP-план: `auto_strategy:fails=6:start=1:udp_voice=1` и две стратегии — фейк `VOICE_PRE` (в первой ещё `JUNK_00`/`JUNK_01`), затем `send:delay=50` и `drop` |
 | `[TEMPLATES:DISCORD_UDP]` | Секция `[discord]`: `--filter-udp=%DiscordPortUPD%`, `--filter-l7=discord,stun,quic,dtls,unknown`; под неё идёт `--payload=all --import=START_VOICE`. `unknown` обязателен: новый или нестандартный голосовой UDP не должен проваливаться мимо профиля в `no_action` |
@@ -84,6 +85,10 @@ Lua-оркестратор (`binaries/lua/unblock_auto_strategy.lua`):
   стратегию прямо во время звонка. Вебсокеты `*.discord.media` вдобавок не
   судятся правилом «нет прикладных данных» — это долгоживущий ping/pong на
   паре килобайт, а не мёртвый мелкий флоу;
+- `always=1` у `lua-desync` — компаньон выбранной стратегии (например,
+  `wssize_fixer` в `[TEMPLATES:YOUTUBE_WS]`): исполняется на каждом пакете для
+  любой выбранной стратегии, но пропускается, если в выбранной стратегии уже
+  есть свой `wssize_fixer`;
 - `reset` — слать RST при переключении (один раз в момент реального
   переключения, с `ifout` из диссекта); стратегия привязана к соединению:
   после смены записи хоста старый TCP-поток и потоковый UDP помечаются

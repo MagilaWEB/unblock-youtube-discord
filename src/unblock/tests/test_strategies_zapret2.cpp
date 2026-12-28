@@ -81,6 +81,7 @@ TEST_CASE("strategy config includes the shared templates", "[zapret2][templates]
 	CHECK(contains("--ctrack-disable=0"));	  // %TEMPLATES_HEAD%
 	CHECK(contains("--blob=VOICE_PRE:@"));	  // blob used only inside the shared tail
 	CHECK(contains("--lua-desync=fake:blob=VOICE_PRE:strategy=1"));
+	CHECK(contains("unblock_quic.lua"));
 	CHECK(contains("--import=START_VOICE"));	// profiles from the shared tail
 	CHECK(contains("--import=START_TLS"));
 	CHECK(contains("--template=START_QUIC"));	 // the plan itself stays in the config
@@ -212,7 +213,17 @@ TEST_CASE("youtube streaming gets its own QUIC profile ahead of the generic one"
 	CHECK(payload_all);
 
 	CHECK(index_of("--out-range=-n4") < generic);
-	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=12") < generic);
+	CHECK(index_of("--lua-desync=fake:blob=QUIC_GOOGLE2:repeats=6:strategy=1") < generic);
+	CHECK(index_of("--lua-desync=quic_upgrade:strategy=2") < generic);
+	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=14") < generic);
+
+	// Googlevideo TCP gets its own wssize_fixer profile before the generic TLS
+	// one: the adaptive ladder from START_TLS plus the always companion fixer.
+	const auto yt_fixer = index_of("--lua-desync=wssize_fixer:wsize=1:scale=1:always=1");
+	const auto yt_end	= index_of("--filter-tcp=80,443");
+	REQUIRE(yt_fixer < args.size());
+	CHECK(yt_fixer < yt_end);
+	CHECK(std::ranges::find(args, std::string{ "--hostlist-domains=googlevideo.com" }) != args.end());
 
 	// The generic UDP/443 profile lives in [END]: its %BLOCKLIST% resolves to
 	// all.list and it stays active when youtube is off. Section markers are
@@ -271,7 +282,7 @@ TEST_CASE("1.4.16 keeps the youtube QUIC profile ahead of the generic one", "[za
 	CHECK(payload_all);
 
 	CHECK(index_of("--out-range=-n4") < generic);
-	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=12") < generic);
+	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=14") < generic);
 
 	// The generic UDP/443 profile lives in [END]: its %BLOCKLIST% resolves to
 	// all.list and it stays active when youtube is off. Section markers are
@@ -354,7 +365,7 @@ TEST_CASE("1.5.0 keeps the youtube QUIC profile ahead of the generic one", "[zap
 	CHECK(payload_all);
 
 	CHECK(index_of("--out-range=-n4") < generic);
-	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=12") < generic);
+	CHECK(index_of("--lua-desync=fake:blob=QUIC_4PDA:repeats=6:badsum:strategy=14") < generic);
 
 	// The generic UDP/443 profile lives in [END]: its %BLOCKLIST% resolves to
 	// all.list and it stays active when youtube is off. Section markers are
@@ -474,8 +485,9 @@ TEST_CASE("1.6.2 wssize_fixer strategies get wssize global options once before p
 }
 
 // A config without wssize/wssize_fixer must stay untouched: the global options
-// are added only when the plan actually asks for the wssize logic.
-TEST_CASE("1.6.0 strategy without wssize gets no wssize global options", "[zapret2][wssize]")
+// are added only when the plan actually asks for the wssize logic. YouTube is
+// off here: its shared TCP profile is exactly what asks for wssize_fixer.
+TEST_CASE("1.6.0 strategy without youtube gets no wssize global options", "[zapret2][wssize]")
 {
 	StrategiesZapret2Test t;
 
@@ -483,7 +495,7 @@ TEST_CASE("1.6.0 strategy without wssize gets no wssize global options", "[zapre
 	config->open({ Core::get().configsPath() / "service_setting" }, ".config", true);
 	REQUIRE(config->isOpen());
 	t.serviceConfig(config);
-	t.optionalServices({ "discord", "youtube", "game_mod" });
+	t.optionalServices({ "discord", "game_mod" });
 
 	t.strategies.changeDirVersion("1.6.0");
 	t.strategies.changeStrategy("strategy_super_a.config");
