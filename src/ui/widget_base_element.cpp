@@ -125,13 +125,21 @@ ui::dom::Element BaseElement::element(std::string_view name)
 	return it->second->_root;
 }
 
-bool BaseElement::eventCPP(const JSArgs& args, MapEvent& map_event)
+bool BaseElement::eventCPP(const JSArgs& args, MapEvent& map_event, bool persist)
 {
 	auto& events = map_event[jsToCpp<std::string>(args[0])];
 	if (events.empty())
 		return true;
 
 	JSArgs new_args{ args.begin() + 1, args.end() };
+
+	if (persist)
+	{
+		for (const auto& callback : events)
+			callback(new_args);
+
+		return false;
+	}
 
 	std::erase_if(events, [new_args](const auto& callback) { return callback(new_args); });
 

@@ -78,5 +78,8 @@ public:
 	virtual void initialize() {}
 
 protected:
-	static bool eventCPP(const JSArgs& args, MapEvent& map_event);
+	/** Dispatches a registered handler. With \p persist the handler stays
+	 *  registered after returning true (mirrors ListenOpts::persist); otherwise
+	 *  returning true removes it like the JS listener self-detach. */
+	static bool eventCPP(const JSArgs& args, MapEvent& map_event, bool persist = false);
 };

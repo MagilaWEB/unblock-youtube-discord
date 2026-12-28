@@ -105,7 +105,7 @@ void SecondaryWindow::_buildOk()
 	_addButton(Localization::Str{ "str_b_secondary_window_ok" }(), btn);
 	btn.on(
 		ui::dom::Event::Click,
-		[](std::string element_name, js::Value) -> bool { return eventCPP({ std::move(element_name) }, _event_click); },
+		[](std::string element_name, js::Value) -> bool { return eventCPP({ std::move(element_name) }, _event_click, true); },
 		_name,
 		{ .persist = true }
 	);
@@ -120,7 +120,7 @@ void SecondaryWindow::_buildYesNo()
 		const auto			   pos = view.find(':');
 		const bool			   yes = view.starts_with("yes:");
 		std::string			   name{ (pos == std::string_view::npos) ? std::string_view{} : view.substr(pos + 1) };
-		return eventCPP({ std::move(name), yes }, _event_yes_no);
+		return eventCPP({ std::move(name), yes }, _event_yes_no, true);
 	};
 
 	ui::dom::Element yes;
@@ -155,7 +155,7 @@ void SecondaryWindow::_buildWait()
 			const auto it = _event_cancel.find(_name);
 			if (it != _event_cancel.end() && !it->second.empty())
 				_resetCancelButton(true);
-			return eventCPP({ std::move(element_name) }, _event_cancel);
+			return eventCPP({ std::move(element_name) }, _event_cancel, true);
 		},
 		_name,
 		{ .persist = true }
@@ -187,7 +187,7 @@ void SecondaryWindow::_buildReport()
 	_addButton(Localization::Str{ "str_button_send_report" }(), send);
 	send.on(
 		ui::dom::Event::Click,
-		[](std::string element_name, js::Value) -> bool { return eventCPP({ std::move(element_name) }, _event_report); },
+		[](std::string element_name, js::Value) -> bool { return eventCPP({ std::move(element_name) }, _event_report, true); },
 		_name,
 		{ .persist = true }
 	);
@@ -197,7 +197,7 @@ void SecondaryWindow::_buildReport()
 	_addButton(Localization::Str{ "str_b_secondary_window_ok" }(), close);
 	close.on(
 		ui::dom::Event::Click,
-		[](std::string element_name, js::Value) -> bool { return eventCPP({ std::move(element_name) }, _event_click); },
+		[](std::string element_name, js::Value) -> bool { return eventCPP({ std::move(element_name) }, _event_click, true); },
 		_name,
 		{ .persist = true }
 	);
