@@ -398,6 +398,10 @@ TEST_CASE("discord.media skips direct and voice UDP settles on the first reply",
 
 	CHECK(contains("auto_strategy:fails=3:maxseq=32768:reset:no_direct=discord.media,gateway.discord.gg"));
 	CHECK(contains("auto_strategy:fails=6:start=1:udp_voice=1"));
+	// Discord voice must not fall through to no_action when detection fails:
+	// unknown catches a new/unrecognized voice transport on the voice ports.
+	CHECK(contains("--filter-udp=19294-19344,50000-50100"));
+	CHECK(contains("--filter-l7=discord,stun,quic,dtls,unknown"));
 
 	// Host policy is configured once at startup, not repeated in every plan.
 	const std::string policy = "--lua-init=unblock_host_policy[[stream=googlevideo.com,c.youtube.com,fbcdn.net;group=discord.media]]";

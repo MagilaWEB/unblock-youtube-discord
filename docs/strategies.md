@@ -46,7 +46,7 @@
 | `[TEMPLATES:YOUTUBE]` | Секция `[youtube]`: отдельный QUIC-профиль под потоковое видео (`googlevideo.com`, `c.youtube.com`), идёт **до** общего UDP/443: свой `auto_strategy`, `--payload=all` и `--out-range=-n4` (десинк по началу потока, а не только по Initial). Первой строкой открывает секцию |
 | `--template=START_TLS` | TCP 80/443 TLS-план: фейки, сплиты, disorder + `auto_strategy`. Сюда же ушла TCP-фаза голоса Discord. В 1.6.2 в конец плана добавлена составная стратегия с `wssize_fixer` — своя в `strategy_super_c` (39) и `strategy_super_d` (37) |
 | `--template=START_VOICE` | Голосовой UDP-план: `auto_strategy:fails=6:start=1:udp_voice=1` и две стратегии — фейк `VOICE_PRE` (в первой ещё `JUNK_00`/`JUNK_01`), затем `send:delay=50` и `drop` |
-| `[TEMPLATES:DISCORD_UDP]` | Секция `[discord]`: `--filter-udp=%DiscordPortUPD%`, `--filter-l7=discord,stun,quic`; под неё идёт `--payload=all --import=START_VOICE` |
+| `[TEMPLATES:DISCORD_UDP]` | Секция `[discord]`: `--filter-udp=%DiscordPortUPD%`, `--filter-l7=discord,stun,quic,dtls,unknown`; под неё идёт `--payload=all --import=START_VOICE`. `unknown` обязателен: новый или нестандартный голосовой UDP не должен проваливаться мимо профиля в `no_action` |
 | `[TEMPLATES:DISCORD_MEDIA]` | TCP-фаза голоса: `--filter-tcp=%DiscordPort%`, `--hostlist-domains=discord.media` |
 | `[TEMPLATES:YOUTUBE_TCP]`, `[TEMPLATES:END_TCP]` | TCP/TLS-профиль YouTube в той же секции `[youtube]` (идёт после `[TEMPLATES:YOUTUBE]`) и `[END]` — общим планом |
 | `[TEMPLATES:GAME_TCP]`, `[TEMPLATES:GAME_UDP]` | Игры по ipset |
